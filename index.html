@@ -33,10 +33,10 @@
 <meta name="apple-mobile-web-app-title" content="نَسَق">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="apple-touch-icon" href="/img/icons/apple-touch-icon.png?v=n2">
-<script src="js/boot.js?v=20261129h"></script>
-<script src="js/i18n.js?v=20261129h"></script>
-<link rel="stylesheet" href="css/library.css?v=20261129h">
-<link rel="stylesheet" href="css/app.css?v=20261129h">
+<script src="js/boot.js?v=20261129i"></script>
+<script src="js/i18n.js?v=20261129i"></script>
+<link rel="stylesheet" href="css/library.css?v=20261129i">
+<link rel="stylesheet" href="css/app.css?v=20261129i">
 </head>
 <body>
 <div class="login" id="login" hidden>
@@ -185,8 +185,22 @@
       <p class="muted-text sl-empty" id="sliderEmpty" hidden>السلايدر فارغ. أضف شرائح من <a class="link" href="#/admin">التمكين التقني</a></p>
       <button type="button" class="sl-show" id="slShow" hidden>إظهار السلايدر</button>
       <div class="dh-kpis" data-card="kpis" id="dhKpis"></div>
+      <section class="card dh-card dh-an loading" data-card="analytics" id="dhAnalytics" aria-labelledby="anH">
+        <div class="an-h"><div><h2 id="anH">نظرة تحليلية</h2><p class="muted-text" id="anRange"></p></div>
+          <div class="an-per"><div class="an-seg" id="anPeriod" role="radiogroup" aria-label="الفترة الزمنية"></div>
+            <div class="an-custom" id="anCustom" hidden><label><span>من</span><input class="input" type="date" id="anFrom"></label><label><span>إلى</span><input class="input" type="date" id="anTo"></label></div></div></div>
+        <div class="an-grid">
+          <section class="an-box an-trend-box" aria-labelledby="anTH"><div class="an-bh"><h3 id="anTH">اتجاه الإنجاز والإنتاجية</h3><span class="an-note" title="الجديدة حسب تاريخ الإنشاء، والمكتملة حسب تاريخ الإنجاز، والمتأخرة في اليوم التالي لتاريخ الاستحقاق إن لم تُنجز قبله">ⓘ</span></div><div id="anTrend" class="an-trend"><div class="skel-rows"><span class="skel"></span><span class="skel"></span><span class="skel"></span></div></div></section>
+          <section class="an-box" aria-labelledby="anDH"><div class="an-bh"><h3 id="anDH">توزيع حالات المهام</h3><span class="an-note" title="المهام النشطة خلال الفترة بحالتها الحالية. التأخر ليس حالة مستقلة، فيُعرض بجانب المخطط دون تكرار المهمة">ⓘ</span></div><div id="anDonut" class="an-donut"><div class="skel-rows"><span class="skel"></span><span class="skel"></span></div></div></section>
+        </div>
+      </section>
       <div class="dh-grid">
         <div class="dh-main">
+          <section class="card dh-card mc-card" data-card="calendar" id="dhCalCard" aria-labelledby="dhCalTitle">
+            <div class="card-h mc-h"><h2 id="dhCalTitle">التقويم</h2><div class="mc-nav"><button type="button" class="mc-b" data-cnav="prev" aria-label="الشهر السابق">‹</button><button type="button" class="btn small" data-cnav="now">اليوم</button><button type="button" class="mc-b" data-cnav="next" aria-label="الشهر التالي">›</button></div>
+              <div class="mc-acts"><button type="button" class="linkbtn" id="dhCalAdd">+ موعد</button><a class="link" href="#/calendar">التقويم الكامل</a></div></div>
+            <div id="dhCalBody" class="mc-body"></div>
+          </section>
           <section class="card dh-card dh-o1" data-card="tasks" id="dhTasks" aria-labelledby="dhTH">
             <div class="card-h"><h2 id="dhTH">مهامي</h2><span class="dh-ring" id="dhTaskRing"></span><a href="#/tasks" class="link">صفحة المهام</a></div>
           <form id="tAdd" class="t-add" hidden>
@@ -1321,43 +1335,44 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js" defer></script>
-<script src="js/prefs.js?v=20261129h" defer></script>
-<script src="js/ui.js?v=20261129h" defer></script>
-<script src="js/library.js?v=20261129h" defer></script>
+<script src="js/prefs.js?v=20261129i" defer></script>
+<script src="js/ui.js?v=20261129i" defer></script>
+<script src="js/library.js?v=20261129i" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/adhan@4.4.3/lib/bundles/adhan.umd.min.js" defer></script>
-<script src="js/cloud.js?v=20261129h" defer></script>
-<script src="js/task-core.js?v=20261129h" defer></script>
-<script src="js/smart-task.js?v=20261129h" defer></script>
-<script src="js/reminders.js?v=20261129h" defer></script>
-<script src="js/life.js?v=20261129h" defer></script>
-<script src="js/home.js?v=20261129h" defer></script>
-<script src="js/calendar.js?v=20261129h" defer></script>
-<script src="js/gcal.js?v=20261129h" defer></script>
-<script src="js/focus.js?v=20261129h" defer></script>
-<script src="js/tasks.js?v=20261129h" defer></script>
-<script src="js/task-detail.js?v=20261129h" defer></script>
-<script src="js/slider.js?v=20261129h" defer></script>
-<script src="js/settings.js?v=20261129h" defer></script>
-<script src="js/fonts.js?v=20261129h" defer></script>
-<script src="js/hr.js?v=20261129h" defer></script>
-<script src="js/assocs.js?v=20261129h" defer></script>
-<script src="js/orgs.js?v=20261129h" defer></script>
-<script src="js/projects.js?v=20261129h" defer></script>
-<script src="js/forms.js?v=20261129h" defer></script>
-<script src="js/initiatives.js?v=20261129h" defer></script>
-<script src="js/requests.js?v=20261129h" defer></script>
-<script src="js/table-tools.js?v=20261129h" defer></script>
-<script src="js/login.js?v=20261129h" defer></script>
-<script src="js/backup.js?v=20261129h" defer></script>
-<script src="js/notif.js?v=20261129h" defer></script>
-<script src="js/nav.js?v=20261129h" defer></script>
-<script src="js/pwa.js?v=20261129h" defer></script>
-<script src="js/shell.js?v=20261129h" defer></script>
-<script src="js/presence.js?v=20261129h" defer></script>
+<script src="js/cloud.js?v=20261129i" defer></script>
+<script src="js/task-core.js?v=20261129i" defer></script>
+<script src="js/smart-task.js?v=20261129i" defer></script>
+<script src="js/reminders.js?v=20261129i" defer></script>
+<script src="js/life.js?v=20261129i" defer></script>
+<script src="js/home.js?v=20261129i" defer></script>
+<script src="js/calendar.js?v=20261129i" defer></script>
+<script src="js/gcal.js?v=20261129i" defer></script>
+<script src="js/focus.js?v=20261129i" defer></script>
+<script src="js/tasks.js?v=20261129i" defer></script>
+<script src="js/task-detail.js?v=20261129i" defer></script>
+<script src="js/slider.js?v=20261129i" defer></script>
+<script src="js/settings.js?v=20261129i" defer></script>
+<script src="js/fonts.js?v=20261129i" defer></script>
+<script src="js/hr.js?v=20261129i" defer></script>
+<script src="js/assocs.js?v=20261129i" defer></script>
+<script src="js/orgs.js?v=20261129i" defer></script>
+<script src="js/projects.js?v=20261129i" defer></script>
+<script src="js/forms.js?v=20261129i" defer></script>
+<script src="js/initiatives.js?v=20261129i" defer></script>
+<script src="js/requests.js?v=20261129i" defer></script>
+<script src="js/table-tools.js?v=20261129i" defer></script>
+<script src="js/login.js?v=20261129i" defer></script>
+<script src="js/backup.js?v=20261129i" defer></script>
+<script src="js/notif.js?v=20261129i" defer></script>
+<script src="js/nav.js?v=20261129i" defer></script>
+<script src="js/pwa.js?v=20261129i" defer></script>
+<script src="js/shell.js?v=20261129i" defer></script>
+<script src="js/presence.js?v=20261129i" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/docx-preview@0.3.2/dist/docx-preview.min.js" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js" defer></script>
-<script src="js/dash.js?v=20261129h" defer></script>
-<script src="js/followups.js?v=20261129h" defer></script>
+<script src="js/dash.js?v=20261129i" defer></script>
+<script src="js/analytics.js?v=20261129i" defer></script>
+<script src="js/followups.js?v=20261129i" defer></script>
 </body>
 </html>

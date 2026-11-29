@@ -7,7 +7,8 @@
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const I = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const tz = "Asia/Riyadh";
-  const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date());
+  const todayFmt = new Intl.DateTimeFormat("en-CA", { timeZone: tz }); // made once (costly to create)
+  const today = () => todayFmt.format(new Date());
   const addDays = (s, n) => { const d = new Date(s + "T12:00:00"); d.setDate(d.getDate() + n); return d.toLocaleDateString("en-CA"); };
   const diff = s => s ? Math.round((new Date(s + "T12:00:00") - new Date(today() + "T12:00:00")) / 864e5) : null;
   const dayName = s => { const d = diff(s); return d === 0 ? "اليوم" : d === 1 ? "غداً" : d === -1 ? "أمس" : new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", { weekday: "long", day: "numeric", month: "short" }).format(new Date(s + "T12:00:00")); };
@@ -20,9 +21,11 @@
   let privacy = false; try { privacy = localStorage.getItem("app-privacy") === "1"; } catch {}
 
   /* ---------- the person's layout (UserPrefs "dash"): mode, visible and ordered cards, KPIs, density ---------- */
-  const CARDS = { slider: ["السلايدر", "top"], kpis: ["مؤشرات الأداء", "top"], tasks: ["مهامي", "main"], agenda: ["المواعيد والاستحقاقات", "main"], work: ["متابعة المشاريع والطلبات", "main"],
+  const CARDS = { slider: ["السلايدر", "top"], kpis: ["مؤشرات الأداء", "top"], analytics: ["نظرة تحليلية", "top"], calendar: ["التقويم الشهري", "main"], agenda: ["المواعيد والاستحقاقات", "main"], tasks: ["مهامي", "main"], work: ["متابعة المشاريع والطلبات", "main"],
     attention: ["تحتاج إلى انتباهك", "side"], quick: ["إجراءات سريعة", "side"], life: ["ملخص حياتي الشخصية", "side"], prayer: ["أوقات الصلاة", "side"], activity: ["النشاطات الأخيرة", "side"] };
-  const DEFAULT = { mode: "all", order: Object.keys(CARDS), hidden: [], kpis: ["today", "late", "doing", "inbox", "letters", "projects", "goals", "upcoming"], density: "comfortable" };
+  const DEFAULT = { mode: "all", order: Object.keys(CARDS), hidden: [], kpis: ["today", "late", "doing", "inbox", "letters", "projects", "goals", "upcoming"], density: "comfortable", period: { id: "30d" } };
+  // a saved order from before a card existed: the new card takes its default place
+  const fullOrder = p => { const o = (p.order || []).filter(k => CARDS[k]); Object.keys(CARDS).forEach((k, i, all) => { if (o.includes(k)) return; const prev = all.slice(0, i).reverse().find(x => o.includes(x)); o.splice(prev ? o.indexOf(prev) + 1 : 0, 0, k); }); return o; };
   // what each mode leaves out (a view of the same data, not separate data)
   const MODE = { all: { cards: [], kpis: [] }, work: { cards: ["life"], kpis: ["goals"] }, personal: { cards: ["work"], kpis: ["inbox", "letters", "projects"] } };
   const pref = () => ({ ...DEFAULT, ...(window.UserPrefs ? UserPrefs.get("dash", {}) : {}) });
@@ -33,7 +36,7 @@
     const p = pref(), off = new Set([...p.hidden, ...MODE[p.mode].cards]);
     document.querySelectorAll(".view.home [data-card]").forEach(el => el.classList.toggle("dc-off", off.has(el.dataset.card)));
     const main = document.querySelector(".dh-main"), side = document.querySelector(".dh-side");
-    const order = [...p.order, ...Object.keys(CARDS).filter(k => !p.order.includes(k))];
+    const order = fullOrder(p);
     order.forEach(k => { const el = document.querySelector(`.view.home [data-card="${k}"]`); if (!el) return; const col = CARDS[k][1]; if (col === "main" && main) main.append(el); else if (col === "side" && side) side.append(el); });
     document.querySelectorAll("[data-mode]").forEach(b => b.setAttribute("aria-checked", String(b.dataset.mode === p.mode)));
     document.documentElement.classList.toggle("density-compact", p.density === "compact");
@@ -42,7 +45,7 @@
   window.addEventListener("app:prefs", () => { layout(); draw(); });
 
   function customize(){
-    let p = pref();
+    let p = pref(); p = { ...p, order: fullOrder(p) };
     const back = document.createElement("div"); back.className = "ui-scrim";
     const box = document.createElement("div"); box.className = "ui-dialog dc-dialog"; box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-label", "تخصيص لوحة التحكم");
     const item = k => `<li draggable="true" data-k="${k}"><span class="dc-grip" aria-hidden="true">⋮⋮</span><label class="s-check"><input type="checkbox" data-show="${k}"${p.hidden.includes(k) ? "" : " checked"}> <span>${CARDS[k][0]}</span></label><span class="dc-mv"><button type="button" data-up="${k}" aria-label="تحريك ${CARDS[k][0]} للأعلى">↑</button><button type="button" data-down="${k}" aria-label="تحريك ${CARDS[k][0]} للأسفل">↓</button></span></li>`;
@@ -52,6 +55,7 @@
         <div class="dc-grid"><div><h3>أعلى الصفحة</h3><ul class="dc-list" data-col="top">${col("top").map(item).join("")}</ul><h3>العمود الرئيسي</h3><ul class="dc-list" data-col="main">${col("main").map(item).join("")}</ul></div>
           <div><h3>العمود الجانبي</h3><ul class="dc-list" data-col="side">${col("side").map(item).join("")}</ul>
             <h3>المؤشرات الظاهرة</h3><div class="dc-kpis">${KPI.map(([k, l]) => `<label class="s-check"><input type="checkbox" data-kpi-pick="${k}"${p.kpis.includes(k) ? " checked" : ""}> <span>${l}</span></label>`).join("")}</div>
+            <h3>الفترة الافتراضية للتحليلات</h3><select class="select" data-period>${(window.DashAnalytics ? DashAnalytics.PERIODS : []).filter(x => x[0] !== "custom").map(([k, l]) => `<option value="${k}"${(p.period || {}).id === k ? " selected" : ""}>${l}</option>`).join("")}</select>
             <h3>كثافة العرض</h3><div class="fm-seg" role="radiogroup"><button type="button" role="radio" data-density="comfortable" aria-checked="${p.density !== "compact"}">مريح</button><button type="button" role="radio" data-density="compact" aria-checked="${p.density === "compact"}">مضغوط</button></div></div></div>
         <div class="ui-actions"><button type="button" class="btn primary" data-x>تم</button><button type="button" class="btn ghost" data-reset>استعادة التخطيط الافتراضي</button></div>`;
     };
@@ -63,6 +67,7 @@
     document.addEventListener("keydown", esc, true); back.addEventListener("click", close);
     box.addEventListener("change", e => {
       const s = e.target.dataset.show; if (s){ p = { ...p, hidden: e.target.checked ? p.hidden.filter(x => x !== s) : [...p.hidden, s] }; commit(); }
+      if (e.target.dataset.period !== undefined){ p = { ...p, period: { ...(p.period || {}), id: e.target.value } }; commit(); }
       const k = e.target.dataset.kpiPick; if (k){ p = { ...p, kpis: e.target.checked ? [...p.kpis, k] : p.kpis.filter(x => x !== k) }; commit(); }
     });
     box.addEventListener("click", e => {
@@ -119,24 +124,54 @@
     ["goals", "أهداف شخصية نشطة", '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>', "#/life/goals"],
     ["upcoming", "استحقاقات 7 أيام", '<path d="M5 12h14M13 6l6 6-6 6"/>', "#/tasks"],
   ];
+  /* history for the cards, only where the stored dates tell it (no invented trends):
+     - today: tasks due on each of the last 14 days (their due dates)
+     - late: tasks overdue on each of the last 14 days, from the due date and the completion date
+     - letters: letters created in each of the last 6 months */
+  const dayOfIso = iso => { const x = Date.parse(iso || ""); return x ? todayFmt.format(new Date(x)) : ""; };
+  function history(d){
+    const days = [...Array(14)].map((_, i) => addDays(d.td, i - 13)), live = d.all.filter(t => t.status !== "cancelled");
+    const dueOn = days.map(x => live.filter(t => t.due === x).length);
+    const lateOn = x => live.filter(t => t.status !== "deferred" && t.due && t.due < x && (t.status !== "done" || (t.doneAt && dayOfIso(t.doneAt) > x))).length;
+    const late = days.map(lateOn);
+    const months = [...Array(6)].map((_, i) => { const x = new Date(d.td + "T12:00:00"); x.setDate(1); x.setMonth(x.getMonth() - 5 + i); return x.toLocaleDateString("en-CA").slice(0, 7); });
+    const letters = months.map(m => d.letters.filter(l => String(l.createdAt || "").startsWith(m)).length);
+    return { today: dueOn, late, letters, late7: late[6], lateNow: late[13] };
+  }
+  const spark = (vals, cls) => {
+    if (!vals || vals.filter(v => v > 0).length < 2) return "";
+    const W = 76, H = 24, mx = Math.max(...vals, 1), n = vals.length, rtl = document.documentElement.dir !== "ltr";
+    const pts = vals.map((v, i) => [rtl ? W - 2 - i * (W - 4) / (n - 1) : 2 + i * (W - 4) / (n - 1), H - 3 - v / mx * (H - 6)]);
+    const lastP = pts[n - 1];
+    return `<svg class="dh-spark ${cls}" viewBox="0 0 ${W} ${H}" aria-hidden="true"><polyline points="${pts.map(p => p.map(x => x.toFixed(1)).join(",")).join(" ")}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${lastP[0].toFixed(1)}" cy="${lastP[1].toFixed(1)}" r="2.2" fill="currentColor"/></svg>`;
+  };
+  // change against the earlier value, shown only when there is an earlier value to compare with
+  const change = (now, before, upIsGood, label) => {
+    if (!(before > 0)) return "";
+    const pc = Math.round((now - before) / before * 100); if (!pc) return `<span class="dh-kc flat" title="${label}">= 0%</span>`;
+    const up = pc > 0, good = up === upIsGood;
+    return `<span class="dh-kc ${good ? "good" : "bad"}" title="${label}">${up ? "↑" : "↓"} ${Math.abs(pc)}%</span>`;
+  };
   function kpis(d){
     const box = $("dhKpis"); if (!box) return;
+    const h = history(d);
     const rev7 = d.reviews.filter(r => { const x = diff(r.date); return x !== null && x >= 0 && x <= 7; }).length;
+    // [value, line under it, tone, sensitive, change chip, sparkline]
     const val = {
-      today: [d.dueToday.length, `${d.doneToday.length} أُنجزت اليوم`],
-      late: [d.late.length, d.late.length ? "تحتاج متابعة" : "لا شيء متأخر", d.late.length > 0],
-      doing: [d.doing.length, `${d.waiting.length} بانتظار طرف آخر`],
-      inbox: [requests.inbox.length, requests.inbox.length ? "اعتمدها من صفحة الطلبات" : "لا توجد عناصر بانتظارك", requests.inbox.length > 0],
-      letters: [d.lThis, d.lPrev || d.lThis ? `الشهر الماضي ${d.lPrev}` : ""],
-      projects: [d.projects.filter(p => p.open).length, `${d.projects.length} مشروع بمهام`],
-      goals: [d.goals.length, d.goals.length ? `متوسط التقدّم ${Math.round(d.goals.reduce((s, g) => s + goalPct(g), 0) / d.goals.length)}%` : "أضف هدفك الأول", false, true],
-      upcoming: [d.week.length + rev7, rev7 ? `منها ${rev7} مراجعة لائحة` : "مهام مستحقة قريباً"],
+      today: [d.dueToday.length, `${d.doneToday.length} أُنجزت اليوم`, "accent", false, "", spark(h.today, "accent")],
+      late: [d.late.length, d.late.length ? "تحتاج متابعة" : "لا شيء متأخر", d.late.length ? "danger" : "good", false, change(h.lateNow, h.late7, false, "مقارنة بقبل 7 أيام"), spark(h.late, d.late.length ? "danger" : "good")],
+      doing: [d.doing.length, `${d.waiting.length} بانتظار طرف آخر`, "accent"],
+      inbox: [requests.inbox.length, requests.inbox.length ? "اعتمدها من صفحة الطلبات" : "لا توجد عناصر بانتظارك", requests.inbox.length ? "warn" : "accent"],
+      letters: [d.lThis, d.lPrev || d.lThis ? `الشهر الماضي ${d.lPrev}` : "", "accent", false, change(d.lThis, d.lPrev, true, "مقارنة بالشهر الماضي"), spark(h.letters, "accent")],
+      projects: [d.projects.filter(p => p.open).length, `${d.projects.length} مشروع بمهام`, "accent"],
+      goals: [d.goals.length, d.goals.length ? `متوسط التقدّم ${Math.round(d.goals.reduce((s, g) => s + goalPct(g), 0) / d.goals.length)}%` : "أضف هدفك الأول", "good", true],
+      upcoming: [d.week.length + rev7, rev7 ? `منها ${rev7} مراجعة لائحة` : "مهام مستحقة قريباً", d.week.length + rev7 ? "warn" : "accent"],
     };
     const p = pref(), drop = new Set(MODE[p.mode].kpis);
     const shown = KPI.filter(([k, , , href]) => p.kpis.includes(k) && !drop.has(k) && ((k === "inbox" || k === "letters") ? can(k === "inbox" ? "#/hr/requests" : "#/hr/letters") : k === "goals" ? !!window.Life : can(href)));
     box.classList.toggle("dc-off", !shown.length || p.hidden.includes("kpis"));
-    box.innerHTML = shown.map(([k, label, icon]) => { const [n, sub, warn, sens] = val[k];
-      return `<button type="button" class="dh-kpi${warn ? " warn" : ""}" data-kpi="${k}"><span class="dh-ki">${I(icon)}</span><span class="dh-kt">${label}</span><b class="${sens ? "sensitive" : ""}">${n}</b><small>${esc(sub || "")}</small></button>`; }).join("");
+    box.innerHTML = shown.map(([k, label, icon]) => { const [n, sub, tone, sens, chg, sp] = val[k];
+      return `<button type="button" class="dh-kpi t-${tone}" data-kpi="${k}" aria-label="${label}: ${n}"><span class="dh-kh"><span class="dh-ki">${I(icon)}</span><span class="dh-kt">${label}</span></span><span class="dh-kv"><b class="${sens ? "sensitive" : ""}">${n}</b>${chg || ""}${sp || ""}</span><small>${esc(sub || "")}</small></button>`; }).join("");
   }
   $("dhKpis").addEventListener("click", e => {
     const b = e.target.closest("[data-kpi]"); if (!b) return; const k = b.dataset.kpi;
@@ -261,8 +296,10 @@
       document.querySelector(".view.home").classList.toggle("signed", signed);
       if (!signed) return;
       layout(); const d = data(); summary(d); kpis(d); tasksModule(d); agenda(d); attention(d); projects(d); personal(d); activity(d);
+      window.dispatchEvent(new CustomEvent("app:dashdata", { detail: d }));
     }, 30);
   }
+  window.Dash = { pref, savePref, inMode };
   window.addEventListener("app:requests", e => { requests = { inbox: e.detail.inbox || [], mine: e.detail.mine || [] }; draw(); });
   ["app:tasks", "app:assocs", "app:life", "app:auth", "app:db"].forEach(ev => window.addEventListener(ev, draw));
   window.addEventListener("app:view", e => { if (e.detail === "home") draw(); });

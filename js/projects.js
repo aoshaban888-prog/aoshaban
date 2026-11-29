@@ -9,7 +9,8 @@
 (() => {
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date());
+  const todayFmt = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }); // made once (costly to create)
+  const today = () => todayFmt.format(new Date());
   const isDay = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ""));
   const days = d => Math.round((Date.parse(String(d).slice(0, 10) + "T12:00:00") - Date.parse(today() + "T12:00:00")) / 864e5);
   const fmtG = d => isDay(d) ? new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", { day: "numeric", month: "short", year: "numeric" }).format(new Date(d + "T12:00:00")) : "—";

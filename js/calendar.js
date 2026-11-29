@@ -7,7 +7,8 @@
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const pad = n => String(n).padStart(2, "0");
   const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-  const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date());
+  const todayFmt = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }); // made once (costly to create)
+  const today = () => todayFmt.format(new Date());
   const D = s => new Date(s + "T12:00:00");
   const add = (s, n) => { const d = D(s); d.setDate(d.getDate() + n); return ymd(d); };
   const hDay = new Intl.DateTimeFormat("ar-SA-u-ca-islamic-umalqura-nu-latn", { day: "numeric" });

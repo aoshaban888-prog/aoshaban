@@ -6,7 +6,8 @@
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const T = () => window.Tasks;
-  const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date());
+  const todayFmt = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }); // made once (costly to create)
+  const today = () => todayFmt.format(new Date());
   const add = n => { const d = new Date(today() + "T12:00:00"); d.setDate(d.getDate() + n); return d.toLocaleDateString("en-CA"); };
   const fmt = s => s ? new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", { day: "numeric", month: "short" }).format(new Date(String(s).slice(0, 10) + "T12:00:00")) : "—";
   const STATES = { wait: ["بانتظار الرد", "var(--info)"], approval: ["بانتظار الاعتماد", "var(--warn)"], due: ["يحتاج متابعة", "var(--danger)"], replied: ["تم الرد", "var(--ok)"], done: ["مكتمل", "var(--muted)"] };

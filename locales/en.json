@@ -183,6 +183,58 @@
     [
       "^عن (.+)$",
       "About {1}"
+    ],
+    [
+      "^منها (\\d+) متأخرة$",
+      "{1} of them overdue"
+    ],
+    [
+      "^أُنجزت (\\d+) من (\\d+) مهمة أُضيفت خلال الفترة · بمعدل ([\\d.]+) إنجاز يومياً$",
+      "{1} completed of {2} tasks added in the period · {3} completions a day on average"
+    ],
+    [
+      "^\\((\\d+) مهمة قديمة بلا تاريخ إنشاء لا تدخل في «الجديدة»\\)$",
+      "({1} older tasks without a creation date are not counted as new)"
+    ],
+    [
+      "^الشهر الماضي (\\d+)$",
+      "Last month {1}"
+    ],
+    [
+      "^متوسط التقدّم (\\d+)%$",
+      "Average progress {1}%"
+    ],
+    [
+      "^منها (\\d+) مراجعة لائحة$",
+      "incl. {1} regulation reviews"
+    ],
+    [
+      "^(\\d+) موعد$",
+      "{1} event"
+    ],
+    [
+      "^توزيع المهام حسب الحالة: (\\d+)$",
+      "Tasks by status: {1}"
+    ],
+    [
+      "^متأخرة منذ (.+)$",
+      "Overdue since {t1}"
+    ],
+    [
+      "^موعدها (.+)$",
+      "Due {t1}"
+    ],
+    [
+      "^الموعد (.+) والتقدّم (\\d+)%$",
+      "Due {t1} · progress {2}%"
+    ],
+    [
+      "^و(\\d+) مهام متأخرة أخرى$",
+      "and {1} more overdue tasks"
+    ],
+    [
+      "^عرض كل (\\d+) مهمة$",
+      "Show all {1} tasks"
     ]
   ],
   "strings": {
@@ -500,6 +552,39 @@
     "أجّلت التذكير 10 دقائق": "Reminder snoozed for 10 minutes",
     "هـ": "AH",
     "تغيير المظهر": "Change theme",
-    "إظهار المعلومات الشخصية أو إخفاؤها": "Show or hide personal information"
+    "إظهار المعلومات الشخصية أو إخفاؤها": "Show or hide personal information",
+    "نظرة تحليلية": "Analytics Overview",
+    "الفترة الزمنية": "Time period",
+    "آخر 7 أيام": "Last 7 days",
+    "آخر 30 يوماً": "Last 30 days",
+    "هذا الشهر": "This month",
+    "الشهر السابق": "Last month",
+    "هذا العام": "This year",
+    "فترة مخصصة": "Custom range",
+    "اتجاه الإنجاز والإنتاجية": "Completion & productivity trend",
+    "توزيع حالات المهام": "Task status breakdown",
+    "توزيع المهام حسب الحالة": "Tasks by status",
+    "الجديدة حسب تاريخ الإنشاء، والمكتملة حسب تاريخ الإنجاز، والمتأخرة في اليوم التالي لتاريخ الاستحقاق إن لم تُنجز قبله": "New by creation date, completed by completion date, overdue from the day after the due date when not done before it",
+    "المهام النشطة خلال الفترة بحالتها الحالية. التأخر ليس حالة مستقلة، فيُعرض بجانب المخطط دون تكرار المهمة": "Tasks active in the period, by their current status. Overdue is not a separate status, so it is shown beside the chart without counting a task twice",
+    "المهام الجديدة": "New tasks",
+    "المهام المكتملة": "Completed tasks",
+    "أصبحت متأخرة": "Became overdue",
+    "سلاسل البيانات": "Data series",
+    "لم تبدأ": "Not started",
+    "مؤجلة": "Deferred",
+    "لا توجد مهام لعرضها": "No tasks to show",
+    "لا مهام متأخرة": "No overdue tasks",
+    "لا نشاط على المهام خلال هذه الفترة": "No task activity in this period",
+    "التقويم": "Calendar",
+    "التقويم الشهري": "Month calendar",
+    "التقويم الكامل": "Full calendar",
+    "الشهر السابق ": "Previous month",
+    "الشهر التالي": "Next month",
+    "لا مواعيد في هذا اليوم": "No events on this day",
+    "مواعيد": "events",
+    "الفترة الافتراضية للتحليلات": "Default analytics period",
+    "متابعة المشاريع والطلبات": "Projects & requests",
+    "مقارنة بقبل 7 أيام": "Compared with 7 days ago",
+    "مقارنة بالشهر الماضي": "Compared with last month"
   }
 }

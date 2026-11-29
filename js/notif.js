@@ -7,12 +7,16 @@
   const bell = $("bell"), btn = $("bellBtn"), menu = $("bellMenu");
   const KINDS = { all: "الكل", tasks: "المهام والتذكيرات", requests: "الطلبات والاعتمادات", dues: "الاستحقاقات", system: "النظام" };
   let inbox = [], tasks = [], me = "", tab = "all";
-  const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }).format(new Date());
-  const days = s => Math.round((new Date(s + "T12:00:00") - new Date(today() + "T12:00:00")) / 864e5);
+  const todayFmt = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Riyadh" }); // made once (costly to create)
+  const today = () => todayFmt.format(new Date());
+  // the date of today is read once per drawing (formatting it is slow, and this runs for every task)
+  let dayCache = { at: 0, v: "" };
+  const todayQuick = () => { const n = Date.now(); if (n - dayCache.at > 5000) dayCache = { at: n, v: today() }; return dayCache.v; };
+  const days = s => Math.round((new Date(s + "T12:00:00") - new Date(todayQuick() + "T12:00:00")) / 864e5);
   const read = () => new Set(window.UserPrefs ? UserPrefs.get("notifRead", []) : []);
 
   function items(){
-    const out = [], td = today();
+    const out = [], td = todayQuick();
     inbox.forEach(r => out.push({ key: `rq:${r.id}:${r.stageIndex || 0}`, kind: "requests", title: r.title || "طلب", sub: `بانتظار اعتمادك · من ${r.submitterName || r.submittedBy || ""}`, href: "#/hr/requests", tab: "inbox", warn: true }));
     tasks.filter(t => !t.parentId && !t.archived && t.due && t.due <= td && !["done", "cancelled", "deferred"].includes(t.status) && (t.assignee ? t.assignee === me : t.owner === me))
       .forEach(t => out.push({ key: `tk:${t.id}:${t.due}`, kind: "tasks", title: t.title, sub: t.due < td ? `متأخرة منذ ${-days(t.due)} ${-days(t.due) === 1 ? "يوم" : "أيام"}` : "مستحقة اليوم" + (t.time && window.SmartTask ? " · " + SmartTask.timeLabel(t.time) : ""), task: t.id, warn: t.due < td }));
