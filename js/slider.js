@@ -4,7 +4,7 @@
    and stays still for people who ask for reduced motion. */
 (() => {
   const $ = id => document.getElementById(id);
-  let db = null, slides = [], idx = 0, timer = null, paused = false, editing = null, pendingImage = null;
+  let db = null, slides = [], wdoc = null, idx = 0, timer = null, paused = false, editing = null, pendingImage = null;
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
   const seconds = () => Math.max(3, +(window.siteSettings && window.siteSettings.sliderSeconds) || 6);
   // built-in slides (original illustrations in img/slides) show until the admin adds their own
@@ -14,9 +14,11 @@
     { image: "img/slides/approvals.svg", title: "مسار اعتماد واضح لكل طلب", text: "من مقدّم الطلب إلى المدير المباشر ثم الإدارة التنفيذية، وكل خطوة مسجّلة.", link: "#/hr/requests", linkLabel: "الطلبات" },
     { image: "img/slides/tasks.svg", title: "مهامك في مكان واحد", text: "لوحة وقائمة، بمواعيد استحقاق وتنبيه للمتأخر.", link: "#/tasks", linkLabel: "المهام" },
   ];
-  // the welcome slide opens the slider: the name, description and official slogan come from the identity settings
-  const welcome = () => { const st = window.siteSettings || {}, B = window.Brand; return { welcome: true, title: `أهلاً بك في ${B ? B.plain() : "نَسَق"}`, text: st.tagline || "", motto: st.slogan || "", link: "#/about", linkLabel: "تعرّف على المنصة" }; };
-  const shown = () => { const own = slides.filter(s => s.active !== false); return [welcome(), ...(own.length || slides.length ? own : READY)]; };
+  /* the welcome slide: always the first slide. Its texts, button and icon are edited in التمكين التقني ← السلايدر and kept in
+     slides/welcome; until then these defaults show (the headline follows the official slogan in settings › الهوية). */
+  const WELCOME = { kicker: "مرحبًا بك في منصة نَسَق", title: "", text: "منصتك المتكاملة لتنظيم أعمالك، وإدارة حياتك، وتحقيق أهدافك.", link: "#/life/dashboard", linkLabel: "ابدأ يومك", image: "", active: true };
+  const welcome = () => { const w = { ...WELCOME, ...(wdoc || {}), welcome: true }; if (!w.title) w.title = (window.siteSettings && window.siteSettings.slogan) || "خطّط بوضوح، أدر بذكاء، أنجز بثقة."; return w; };
+  const shown = () => { const own = slides.filter(s => s.active !== false), rest = own.length || slides.length ? own : READY, w = welcome(); return w.active !== false ? [w, ...rest] : rest; };
 
   /* ---------- home ---------- */
   // the person's own choice: paused, or hidden (a small button brings it back)
@@ -39,7 +41,7 @@
       el.className = "sl-slide"; el.setAttribute("role", "group"); el.setAttribute("aria-roledescription", "شريحة");
       el.setAttribute("aria-label", `${i + 1} من ${list.length}`);
       // the whole picture is shown (contain); a blurred copy of it fills the rest of the slide
-      if (s.image){ el.style.setProperty("--sl-img", `url("${/^data:/.test(s.image) ? s.image : new URL(s.image, document.baseURI).href}")`); el.classList.add("has-img");
+      if (s.image && !s.welcome){ el.style.setProperty("--sl-img", `url("${/^data:/.test(s.image) ? s.image : new URL(s.image, document.baseURI).href}")`); el.classList.add("has-img");
         // the picture's own width/height ratio: the soft edge falls exactly where the picture ends
         const im = new Image(); im.onload = () => { if (im.naturalWidth && im.naturalHeight) el.style.setProperty("--sl-r", (im.naturalWidth / im.naturalHeight).toFixed(3)); }; im.src = s.image; }
       el.innerHTML = `<div class="sl-text"><h2></h2><p></p><a class="sl-btn" hidden></a></div>`;
@@ -50,11 +52,7 @@
         const a = el.querySelector(".sl-btn"); a.hidden = false; a.textContent = s.linkLabel || "التفاصيل"; a.href = s.link;
         if (/^https?:/i.test(s.link)){ a.target = "_blank"; a.rel = "noopener"; }
       }
-      if (s.welcome){
-        el.classList.add("sl-welcome");
-        if (s.motto){ const m = document.createElement("p"); m.className = "sl-motto"; m.textContent = s.motto; el.querySelector("p").after(m); }
-        if (window.Brand){ const lg = document.createElement("div"); lg.className = "sl-wl-logo"; lg.setAttribute("aria-hidden", "true"); lg.innerHTML = Brand.logo(); el.append(lg); }
-      }
+      if (s.welcome) dressWelcome(el, s);
       if (!s.title && !s.text && !s.link) el.querySelector(".sl-text").remove();
       track.append(el);
       const d = document.createElement("button"); d.type = "button"; d.className = "sl-dot"; d.setAttribute("aria-label", `الشريحة ${i + 1}`);
@@ -63,6 +61,18 @@
     });
     $("slPrev").hidden = $("slNext").hidden = dots.hidden = list.length < 2;
     go(idx, true); restart();
+  }
+  // the welcome slide's look: the kicker above the headline, light shapes taken from the icon, the official icon on the far side
+  function dressWelcome(el, s){
+    el.classList.add("sl-welcome");
+    const tx = el.querySelector(".sl-text");
+    if (s.kicker){ const k = document.createElement("span"); k.className = "sl-kicker"; k.textContent = s.kicker; tx.prepend(k); }
+    const art = document.createElement("div"); art.className = "sl-wl-art"; art.setAttribute("aria-hidden", "true");
+    art.innerHTML = '<span class="sl-geo g1"></span><span class="sl-geo g2"></span><span class="sl-geo g3"></span><span class="sl-geo g4"></span><span class="sl-wl-ic"></span>';
+    const ic = art.querySelector(".sl-wl-ic");
+    if (s.image){ const im = document.createElement("img"); im.alt = ""; im.src = s.image; ic.append(im); }
+    else if (window.Brand) ic.innerHTML = Brand.icon();
+    el.prepend(art);
   }
   function go(i, instant){
     const list = shown(); if (!list.length) return;
@@ -109,6 +119,22 @@
     ul.innerHTML = "";
     $("slAdminSignin").hidden = !!db; $("slAdd").hidden = !db;
     $("slAdminEmpty").hidden = !db || slides.length > 0;
+    if (db){
+      const w = welcome(), li = document.createElement("li"); li.className = "sl-admin-wl";
+      li.innerHTML = `<span class="sl-thumb sl-thumb-wl"></span><span class="f-meta"><span class="f-name"></span><span class="f-file"></span></span>
+        <label class="s-check sl-on"><input type="checkbox"> ظاهرة</label>
+        <button class="btn small" type="button">تعديل</button><button class="btn small ghost" type="button" title="إرجاع نصوص الشريحة الترحيبية وأيقونتها إلى الافتراضي">الافتراضي</button>`;
+      const th = li.querySelector(".sl-thumb"); th.innerHTML = w.image ? `<img src="${w.image.replace(/"/g, "&quot;")}" alt="">` : (window.Brand ? Brand.icon() : "");
+      li.querySelector(".f-name").textContent = "الشريحة الترحيبية · الأولى دائماً";
+      li.querySelector(".f-file").textContent = w.title;
+      const cb = li.querySelector("input"); cb.checked = w.active !== false;
+      cb.addEventListener("change", () => db.collection("slides").doc("welcome").set({ active: cb.checked }, { merge: true }).catch(console.error));
+      const [ed, rs] = li.querySelectorAll("button");
+      ed.addEventListener("click", () => openEditor(welcome()));
+      rs.disabled = !wdoc;
+      rs.addEventListener("click", async () => { if (await UI.confirm("إرجاع الشريحة الترحيبية إلى نصوصها وأيقونتها الافتراضية؟", { ok: "إرجاع" })) db.collection("slides").doc("welcome").delete().then(() => UI.toast("أُرجعت الشريحة الترحيبية")).catch(() => UI.toast("تعذّر الإرجاع", "err")); });
+      ul.append(li);
+    }
     slides.forEach((s, i) => {
       const li = document.createElement("li");
       li.innerHTML = `<span class="sl-thumb"></span><span class="f-meta"><span class="f-name"></span><span class="f-file"></span></span>
@@ -138,7 +164,12 @@
   }
   function openEditor(s){
     editing = s || null; pendingImage = null;
-    $("slEdHead").textContent = s ? "تعديل الشريحة" : "شريحة جديدة";
+    const wl = !!(s && s.welcome);
+    $("slEdHead").textContent = wl ? "الشريحة الترحيبية" : s ? "تعديل الشريحة" : "شريحة جديدة";
+    $("slKickerRow").hidden = !wl; $("slReadyRow").hidden = wl;
+    $("slImgLbl").textContent = wl ? "الأيقونة" : "الصورة";
+    $("slImgNote").textContent = wl ? "بدون أيقونة مرفوعة تظهر الأيقونة الرسمية لنَسَق. الأنسب صورة مربعة بخلفية شفافة (PNG أو SVG)" : "الصورة تُصغَّر تلقائياً. الأنسب صورة عريضة (16:9). بدون صورة تظهر الشريحة بلون الموقع";
+    $("slKicker").value = wl ? s.kicker || "" : "";
     $("slTitle").value = s ? s.title || "" : ""; $("slText").value = s ? s.text || "" : "";
     $("slLink").value = s ? s.link || "" : ""; $("slLinkLabel").value = s ? s.linkLabel || "" : "";
     showImg(s && s.image);
@@ -148,24 +179,34 @@
     const p = $("slImgPrev"); p.style.backgroundImage = src ? `url("${src}")` : ""; p.classList.toggle("has", !!src);
   }
   // images are scaled to at most 1600×900 and stored as JPEG so a slide stays well under Firestore's 1MB limit
-  async function imageData(f){
+  async function imageData(f, icon){
     const url = await new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(f); });
     const img = await new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = url; });
-    const k = Math.min(1, 1600 / img.width, 900 / img.height);
-    const c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    const k = icon ? Math.min(1, 512 / img.width, 512 / img.height) : Math.min(1, 1600 / img.width, 900 / img.height);
+    const c = document.createElement("canvas"); c.width = Math.round(img.width * k) || 512; c.height = Math.round(img.height * k) || 512;
     c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    // the welcome icon keeps its transparency
+    if (icon){ const out = c.toDataURL("image/png"); if (out.length < 700000) return out; throw new Error("too_big"); }
     for (const q of [0.82, 0.7, 0.58]){ const out = c.toDataURL("image/jpeg", q); if (out.length < 700000) return out; }
     throw new Error("too_big");
   }
   $("slImg").addEventListener("change", async e => {
     const f = e.target.files[0]; e.target.value = ""; if (!f) return;
-    try { pendingImage = await imageData(f); showImg(pendingImage); msg(""); }
+    try { pendingImage = await imageData(f, !!(editing && editing.welcome)); showImg(pendingImage); msg(""); }
     catch (err){ msg("تعذّرت قراءة الصورة أو أنها كبيرة جداً", "err"); }
   });
   $("slEdForm").addEventListener("submit", async e => {
     e.preventDefault(); if (!db) return;
     const data = { title: $("slTitle").value.trim(), text: $("slText").value.trim(), link: $("slLink").value.trim(), linkLabel: $("slLinkLabel").value.trim(), updatedAt: new Date().toISOString() };
     if (pendingImage !== null) data.image = pendingImage;
+    if (editing && editing.welcome){
+      data.kicker = $("slKicker").value.trim();
+      const btn = e.submitter || $("slEdForm").querySelector("[type=submit]"); btn.disabled = true;
+      try { await db.collection("slides").doc("welcome").set(data, { merge: true }); $("slEditor").hidden = true; editing = null; pendingImage = null; msg(""); UI.toast("حُفظت الشريحة الترحيبية"); }
+      catch (err){ console.error(err); msg("تعذّر الحفظ", "err"); }
+      finally { btn.disabled = false; }
+      return;
+    }
     if (!editing && !data.image && !data.title){ msg("أضف صورة أو عنواناً على الأقل", "err"); return; }
     const btn = e.submitter || $("slEdForm").querySelector("[type=submit]"); btn.disabled = true;
     try {
@@ -192,7 +233,9 @@
     if (db) return;
     db = d.db;
     db.collection("slides").onSnapshot(snap => {
-      slides = snap.docs.map(x => ({ id: x.id, ...x.data() })).sort((a, b) => (a.order || 0) - (b.order || 0));
+      const all = snap.docs.map(x => ({ id: x.id, ...x.data() }));
+      wdoc = all.find(x => x.id === "welcome") || null;
+      slides = all.filter(x => x.id !== "welcome").sort((a, b) => (a.order || 0) - (b.order || 0));
       renderHome(); renderAdmin();
     }, e => console.error(e));
     renderHome(); renderAdmin();
