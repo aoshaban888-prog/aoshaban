@@ -4,7 +4,7 @@
 (() => {
   const DEFAULTS = {
     // الهوية: نَسَق | NASAQ — the one source for the system's name, logo, description and colors
-    brand: "nasaq", siteName: "نَسَق", siteNameEn: "NASAQ", tagline: "منصة التنظيم والإدارة المتكاملة", slogan: "تنظيم أفضل، إنجاز أكبر", credit: "أحمد شعبان",
+    brand: "nasaq", siteName: "نَسَق", siteNameEn: "NASAQ", tagline: "منصة التنظيم والإدارة المتكاملة", slogan: "خطّط بوضوح، أدر بذكاء، أنجز بثقة.", credit: "أحمد شعبان",
     showName: true, logo: "", logoDark: "", logoSize: 56,
     a1: "#9333EA", a2: "#542580", a3: "#7C3AED",
     cLight: "#F3E8FF", cBgDark: "#191919", cBgLight: "#F8F9FC", cSurface: "#FFFFFF", cInk: "#1E293B", cMuted: "#64748B", cLine: "#E2E8F0",
@@ -42,6 +42,8 @@
     ["a1", "a2", "a3", "cLight", "cBgDark", "cBgLight", "cSurface", "cInk", "cMuted", "cLine"].forEach(k => { if (!/^#[0-9a-f]{6}$/i.test(String(o[k] || ""))) o[k] = DEFAULTS[k]; });
     ["siteName", "siteNameEn", "tagline", "slogan", "credit"].forEach(k => { if (typeof o[k] !== "string") o[k] = DEFAULTS[k]; });
     if (!String(o.siteName).trim()) o.siteName = DEFAULTS.siteName;
+    // the earlier default slogan gives way to the official one (an edited slogan is kept)
+    if (o.slogan === "تنظيم أفضل، إنجاز أكبر") o.slogan = DEFAULTS.slogan;
     o.home = { ...DEFAULTS.home, ...((s && s.home) || {}) };
     if (!o.font) o.font = DEFAULTS.font;
     if (!RADIUS[o.radius]) o.radius = DEFAULTS.radius;
@@ -109,6 +111,8 @@
       const s = Brand.s();
       if (kind === "icon") return Brand.icon();
       if (kind === "name") return esc(Brand.display());
+      // the official slogan, as text from the identity settings (never part of the logo file)
+      if (kind === "slogan") return esc(s.slogan);
       if (kind === "compact") return `<span class="bx bx-c">${Brand.logo()}</span>`;
       if (kind === "horizontal") return `<span class="bx bx-h">${Brand.logo()}${Brand.icon()}</span>`;
       if (kind === "vertical") return `<span class="bx bx-v">${Brand.logo()}${s.tagline ? `<span class="bx-tag">${esc(s.tagline)}</span>` : ""}${s.slogan ? `<span class="bx-slo">${esc(s.slogan)}</span>` : ""}</span>`;

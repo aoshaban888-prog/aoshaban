@@ -2089,7 +2089,11 @@ body.fx-on{overflow:hidden}
 .bx{display:inline-flex;align-items:center;gap:10px;color:var(--ink);min-width:0}
 .bx-v{flex-direction:column;align-items:center;text-align:center;gap:4px}
 .bx-tag{margin-top:12px;font-size:14.5px;font-weight:500;color:var(--ink-2)}
-.bx-slo{font-size:12.5px;color:var(--muted)}
+.bx-tag + .bx-slo{margin-top:2px}
+/* the official slogan (settings › الهوية): the site font, Medium, in the brand purple; lighter in dark themes for contrast */
+.bx-slo{margin-top:6px;font-family:var(--font-ui);font-weight:500;font-size:15px;line-height:1.6;color:var(--a1)}
+:root[data-theme]:not([data-theme="light"]) .bx-slo{color:color-mix(in srgb,var(--a1) 50%,#fff)}
+@media (prefers-color-scheme:dark){:root:not([data-theme]) .bx-slo{color:color-mix(in srgb,var(--a1) 50%,#fff)}}
 /* a calm loading motion */
 .bl-anim{animation:blp 1.8s ease-in-out infinite}
 @keyframes blp{0%,100%{opacity:1}50%{opacity:.55}}
@@ -2146,7 +2150,7 @@ html.gate-wait .gate-loader{display:grid;place-items:center;position:fixed;inset
   .lg-hero-in{position:relative;display:flex;flex-direction:column;align-items:center;gap:22px;text-align:center;max-width:420px}
   /* the hero is purple in both themes: the dark logo (white letters) */
   .lg-hero .bl{--bl-w:300px}.lg-hero .bl>img.bl-l{display:none}.lg-hero .bl>img.bl-d{display:block}
-  .lg-hero .bx-tag{color:rgba(255,255,255,.92);font-size:16px}.lg-hero .bx-slo{color:rgba(255,255,255,.72);font-size:13.5px}
+  .lg-hero .bx-tag{color:rgba(255,255,255,.92);font-size:16px}.lg-hero .bx-slo{color:var(--c-light,#F3E8FF);font-size:16px;margin-top:4px}
   .lg-motto{margin:0;font-size:15px;color:rgba(255,255,255,.88)}
   .lg-feats{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;text-align:start;font-size:14px;color:rgba(255,255,255,.9)}
   .lg-feats li{display:flex;gap:10px;align-items:center}
@@ -2187,3 +2191,13 @@ html.gate-wait .gate-loader{display:grid;place-items:center;position:fixed;inset
 .view.home .sl-slide{--sl-h:clamp(140px,11vw,170px)}
 .sl-slide.has-img::after{-webkit-mask-image:linear-gradient(to right,#000 calc(var(--sl-h) * var(--sl-r,3.333) * .78),transparent calc(var(--sl-h) * var(--sl-r,3.333)));mask-image:linear-gradient(to right,#000 calc(var(--sl-h) * var(--sl-r,3.333) * .78),transparent calc(var(--sl-h) * var(--sl-r,3.333)))}
 .sl-slide.has-img::before{filter:blur(48px) saturate(1.2) brightness(.55)}
+
+/* the welcome slide: name, description and the official slogan over the brand purple, the logo at the far side */
+.sl-slide.sl-welcome{background:radial-gradient(520px 260px at 12% 50%,color-mix(in srgb,var(--a1) 55%,transparent),transparent 70%),linear-gradient(120deg,var(--a2),color-mix(in srgb,var(--a2) 60%,#000))}
+.sl-welcome .sl-text{background:none;z-index:1}
+.sl-welcome .sl-motto{font-family:var(--font-ui);font-weight:500;font-size:16px;color:var(--c-light,#F3E8FF)!important}
+.sl-wl-logo{position:absolute;left:40px;top:50%;transform:translateY(-50%);pointer-events:none}
+.sl-wl-logo .bl{--bl-w:230px}.sl-wl-logo .bl>img.bl-l{display:none!important}.sl-wl-logo .bl>img.bl-d{display:block!important}
+.view.home .sl-wl-logo{left:32px}.view.home .sl-wl-logo .bl{--bl-w:clamp(150px,13vw,200px)}
+.view.home .sl-welcome .sl-motto{font-size:14.5px}
+@media (max-width:760px){.sl-wl-logo{display:none}}

@@ -14,7 +14,9 @@
     { image: "img/slides/approvals.svg", title: "مسار اعتماد واضح لكل طلب", text: "من مقدّم الطلب إلى المدير المباشر ثم الإدارة التنفيذية، وكل خطوة مسجّلة.", link: "#/hr/requests", linkLabel: "الطلبات" },
     { image: "img/slides/tasks.svg", title: "مهامك في مكان واحد", text: "لوحة وقائمة، بمواعيد استحقاق وتنبيه للمتأخر.", link: "#/tasks", linkLabel: "المهام" },
   ];
-  const shown = () => { const own = slides.filter(s => s.active !== false); return own.length || slides.length ? own : READY; };
+  // the welcome slide opens the slider: the name, description and official slogan come from the identity settings
+  const welcome = () => { const st = window.siteSettings || {}, B = window.Brand; return { welcome: true, title: `أهلاً بك في ${B ? B.plain() : "نَسَق"}`, text: st.tagline || "", motto: st.slogan || "", link: "#/about", linkLabel: "تعرّف على المنصة" }; };
+  const shown = () => { const own = slides.filter(s => s.active !== false); return [welcome(), ...(own.length || slides.length ? own : READY)]; };
 
   /* ---------- home ---------- */
   // the person's own choice: paused, or hidden (a small button brings it back)
@@ -47,6 +49,11 @@
       if (s.link){
         const a = el.querySelector(".sl-btn"); a.hidden = false; a.textContent = s.linkLabel || "التفاصيل"; a.href = s.link;
         if (/^https?:/i.test(s.link)){ a.target = "_blank"; a.rel = "noopener"; }
+      }
+      if (s.welcome){
+        el.classList.add("sl-welcome");
+        if (s.motto){ const m = document.createElement("p"); m.className = "sl-motto"; m.textContent = s.motto; el.querySelector("p").after(m); }
+        if (window.Brand){ const lg = document.createElement("div"); lg.className = "sl-wl-logo"; lg.setAttribute("aria-hidden", "true"); lg.innerHTML = Brand.logo(); el.append(lg); }
       }
       if (!s.title && !s.text && !s.link) el.querySelector(".sl-text").remove();
       track.append(el);
