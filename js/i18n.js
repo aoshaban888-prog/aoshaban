@@ -112,19 +112,27 @@
     if (window.UserPrefs && UserPrefs.get("lang", "ar") !== l) UserPrefs.set("lang", l);
     if (l !== lang) setTimeout(() => location.reload(), 900);
   }
+  /* the header switch: a sliding two-way toggle (EN on the left, AR on the right in both directions).
+     A click slides the purple thumb (250 ms), then the page reloads in the other language. */
   function mount(){
     const tools = document.querySelector(".top-tools"); if (!tools || document.getElementById("langWrap")) return;
     const w = document.createElement("div"); w.className = "lang-wrap"; w.id = "langWrap"; w.setAttribute("data-i18n-skip", "");
-    w.innerHTML = `<button class="lang-btn" id="langBtn" type="button" aria-haspopup="menu" aria-expanded="false" aria-label="${EN ? "Language" : "اللغة"}" title="${EN ? "Interface language" : "لغة الواجهة"}">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/></svg><b>${EN ? "EN" : "AR"}</b></button>
-      <div class="lang-menu" id="langMenu" role="menu" hidden>${["ar", "en"].map(l => `<button type="button" role="menuitemradio" aria-checked="${l === lang}" data-lang="${l}" lang="${l}" dir="${l === "ar" ? "rtl" : "ltr"}"><span><b>${NAMES[l][0]}</b><small>${NAMES[l][1]}</small></span>${l === lang ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7"/></svg>` : ""}</button>`).join("")}</div>`;
+    w.innerHTML = `<div class="lang-tog" id="langTog" role="radiogroup" aria-label="${EN ? "Interface language" : "لغة الواجهة"}" data-on="${lang}">
+        <span class="lang-thumb" aria-hidden="true"></span>
+        <button type="button" role="radio" data-lang="en" lang="en" aria-checked="${EN}" title="English">EN</button>
+        <button type="button" role="radio" data-lang="ar" lang="ar" aria-checked="${!EN}" title="العربية">AR</button>
+      </div>`;
     const bell = tools.querySelector("#bell"); tools.insertBefore(w, bell || tools.firstChild);
-    const btn = w.querySelector("#langBtn"), menu = w.querySelector("#langMenu");
-    const show = v => { menu.hidden = !v; btn.setAttribute("aria-expanded", String(v)); };
-    btn.addEventListener("click", e => { e.stopPropagation(); show(menu.hidden); });
-    menu.addEventListener("click", e => { const b = e.target.closest("[data-lang]"); if (!b) return; show(false); if (b.dataset.lang !== lang){ document.body.style.opacity = ".6"; set(b.dataset.lang); } });
-    document.addEventListener("click", e => { if (!w.contains(e.target)) show(false); });
-    document.addEventListener("keydown", e => { if (e.key === "Escape") show(false); });
+    const tog = w.querySelector("#langTog");
+    const pick = l => {
+      if (l === tog.dataset.on) return;
+      tog.dataset.on = l;
+      tog.querySelectorAll("[data-lang]").forEach(b => b.setAttribute("aria-checked", String(b.dataset.lang === l)));
+      set(l);
+    };
+    tog.addEventListener("click", e => { const b = e.target.closest("[data-lang]"); if (b) pick(b.dataset.lang); });
+    // arrow keys move between the two options
+    tog.addEventListener("keydown", e => { if (e.key === "ArrowLeft") { e.preventDefault(); pick("en"); } else if (e.key === "ArrowRight") { e.preventDefault(); pick("ar"); } });
   }
   // the login page gets the same switcher in its corner
   function mountLogin(){
