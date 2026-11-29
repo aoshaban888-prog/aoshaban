@@ -26,6 +26,15 @@
   const mv = (label) => `<span class="dc-mv2"><button type="button" data-mv="-1" aria-label="${esc("تحريك " + label + " للأعلى")}">↑</button><button type="button" data-mv="1" aria-label="${esc("تحريك " + label + " للأسفل")}">↓</button></span>`;
   const row = (key, label, icon, on, extra = "") => `<li class="dc-row${on ? "" : " off"}" draggable="true" data-key="${esc(key)}"><span class="dc-grip" aria-hidden="true">⠿</span><span class="dc-ic">${I(icon)}</span><span class="dc-lbl">${esc(label)}</span>${extra}${mv(label)}${sw(`data-on="${esc(key)}"`, on, label)}</li>`;
 
+  // which sections are open (remembered on this device); closed by default to keep the drawer short
+  let openSecs = new Set(); try { openSecs = new Set(JSON.parse(localStorage.getItem("app-dc-open") || "[]")); } catch {}
+  const sec = (id, title, cls = "") => `<details class="dc-sec ${cls}" data-sec="${id}"${openSecs.has(id) ? " open" : ""}><summary><span class="dc-st">${esc(title)}</span><span class="dc-sn" data-secn="${id}"></span><span class="dc-chev" aria-hidden="true"></span></summary><div class="dc-sbody">`;
+  function secCounts(){
+    if (!box) return;
+    const n = l => [...box.querySelectorAll(`[data-list${l}] > li`)], c = l => { const all = n(l); return `${all.filter(li => li.querySelector("input").checked).length}/${all.length}`; };
+    const put = (id, v) => { const el = box.querySelector(`[data-secn="${id}"]`); if (el) el.textContent = v; };
+    put("kpis", c('="kpis"')); put("base", c('="charts-base"')); put("opt", c('="charts-opt"')); put("mods", c('^="mods"'));
+  }
   function active(){
     const kp = draft.kpis.filter(k => Dsh().KPI.some(x => x[0] === k && kpiAllowed(x))).length;
     const ch = draft.charts.order.filter(k => draft.charts.on[k] && avail(k)).length;
@@ -47,14 +56,14 @@
       </header>
       <div class="dc-modes"><span>تخصيص الوضع</span><div class="fm-seg" role="radiogroup" aria-label="الوضع">${MODES.map(([k, l]) => `<button type="button" role="radio" data-emode="${k}" aria-checked="${k === mode}">${l}</button>`).join("")}</div><small class="dc-count"><b>${active()}</b> عنصراً نشطاً</small></div>
       <div class="dc-body">
-        <section><h3>مؤشرات الأداء</h3><ul class="dc-list" data-list="kpis">${kOrder.map(k => { const x = D.KPI.find(y => y[0] === k); return row(k, x[1], x[2], draft.kpis.includes(k)); }).join("")}</ul></section>
-        <section><h3>الرسوم البيانية الأساسية</h3><ul class="dc-list" data-list="charts-base">${chartRows(true)}</ul></section>
-        ${optRows ? `<section><h3>الرسوم البيانية الاختيارية</h3><ul class="dc-list" data-list="charts-opt">${optRows}</ul></section>` : ""}
-        <section><h3>الوحدات التشغيلية</h3>${top ? `<ul class="dc-list" data-list="mods-top">${top}</ul>` : ""}<p class="dc-sub">العمود الرئيسي</p><ul class="dc-list" data-list="mods-main">${mods("main")}</ul><p class="dc-sub">العمود الجانبي</p><ul class="dc-list" data-list="mods-side">${mods("side")}</ul></section>
-        <section class="dc-opts"><h3>إعدادات العرض</h3>
+        ${sec("kpis", "مؤشرات الأداء")}<ul class="dc-list" data-list="kpis">${kOrder.map(k => { const x = D.KPI.find(y => y[0] === k); return row(k, x[1], x[2], draft.kpis.includes(k)); }).join("")}</ul></div></details>
+        ${sec("base", "الرسوم البيانية الأساسية")}<ul class="dc-list" data-list="charts-base">${chartRows(true)}</ul></div></details>
+        ${optRows ? `${sec("opt", "الرسوم البيانية الاختيارية")}<ul class="dc-list" data-list="charts-opt">${optRows}</ul></div></details>` : ""}
+        ${sec("mods", "الوحدات التشغيلية")}${top ? `<ul class="dc-list" data-list="mods-top">${top}</ul>` : ""}<p class="dc-sub">العمود الرئيسي</p><ul class="dc-list" data-list="mods-main">${mods("main")}</ul><p class="dc-sub">العمود الجانبي</p><ul class="dc-list" data-list="mods-side">${mods("side")}</ul></div></details>
+        ${sec("opts", "إعدادات العرض", "dc-opts")}
           <label class="dc-field"><span>الفترة الزمنية الافتراضية للرسوم</span><select class="select" data-period>${A().PERIODS.filter(x => x[0] !== "custom").map(([k, l]) => `<option value="${k}"${draft.period.id === k ? " selected" : ""}>${l}</option>`).join("")}${draft.period.id === "custom" ? `<option value="custom" selected>فترة مخصصة</option>` : ""}</select></label>
           <div class="dc-field"><span>كثافة العرض</span><div class="fm-seg" role="radiogroup"><button type="button" role="radio" data-density="comfortable" aria-checked="${draft.density !== "compact"}">مريح</button><button type="button" role="radio" data-density="compact" aria-checked="${draft.density === "compact"}">مضغوط</button></div></div>
-        </section>
+        </div></details>
       </div>
       <footer class="dc-foot"><button type="button" class="btn primary" data-save>حفظ التخصيص</button><button type="button" class="btn ghost" data-reset>${I('<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>')}استعادة الافتراضي</button></footer>`;
   }
@@ -71,6 +80,7 @@
     draft.order = [...draft.order.filter(k => !seen.has(k) && k !== "slider"), ...top, ...main, ...side];
     draft.hidden = [...draft.hidden.filter(k => !seen.has(k)), ...hiddenNow];
     const c = box.querySelector(".dc-count b"); if (c) c.textContent = active();
+    secCounts();
   }
 
   function open(){
@@ -80,7 +90,9 @@
     load(Dsh().pref().mode);
     back = document.createElement("div"); back.className = "dc-scrim";
     box = document.createElement("aside"); box.className = "dc-drawer"; box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-labelledby", "dcH");
-    paint(); document.body.append(back, box);
+    try { openSecs = new Set(JSON.parse(localStorage.getItem("app-dc-open") || "[]")); } catch {}
+    paint(); document.body.append(back, box); secCounts();
+    box.addEventListener("toggle", e => { const d = e.target.closest && e.target.closest("details[data-sec]"); if (!d) return; d.open ? openSecs.add(d.dataset.sec) : openSecs.delete(d.dataset.sec); try { localStorage.setItem("app-dc-open", JSON.stringify([...openSecs])); } catch {} }, true);
     requestAnimationFrame(() => { back.classList.add("in"); box.classList.add("in"); });
     box.querySelector("[data-close]").focus();
     back.addEventListener("click", close);
@@ -108,13 +120,13 @@
   function onClick(e){
     const b = e.target.closest("button"); if (!b) return;
     if (b.dataset.close !== undefined) return close();
-    if (b.dataset.emode){ load(b.dataset.emode); paint(); box.querySelector(`[data-emode="${mode}"]`).focus(); return; }
+    if (b.dataset.emode){ load(b.dataset.emode); paint(); secCounts(); box.querySelector(`[data-emode="${mode}"]`).focus(); return; }
     if (b.dataset.size){ const k = b.closest("li").dataset.key; draft.charts.size[k] = b.dataset.size; b.parentElement.querySelectorAll("button").forEach(x => x.setAttribute("aria-checked", String(x === b))); return; }
     if (b.dataset.mv){ const li = b.closest("li"), d = +b.dataset.mv, sib = d < 0 ? li.previousElementSibling : li.nextElementSibling; if (!sib) return; d < 0 ? sib.before(li) : sib.after(li); readLists(); b.focus(); return; }
     if (b.dataset.density){ draft.density = b.dataset.density; b.parentElement.querySelectorAll("button").forEach(x => x.setAttribute("aria-checked", String(x === b))); return; }
     if (b.dataset.save !== undefined){ readLists(); Dsh().savePref({ ...draft, mode }); UI.toast(`حُفظ تخصيص الوضع ${MODES.find(x => x[0] === mode)[1]}`); close(); return; }
     if (b.dataset.reset !== undefined){
-      UI.confirm(`استعادة التخطيط الافتراضي للوضع ${MODES.find(x => x[0] === mode)[1]}؟ تعود البطاقات والرسوم وترتيبها إلى الإعداد الأصلي.`, { ok: "استعادة" }).then(ok => { if (!ok || !box) return; Dsh().resetMode(mode); load(mode); paint(); UI.toast("استُعيد التخطيط الافتراضي"); });
+      UI.confirm(`استعادة التخطيط الافتراضي للوضع ${MODES.find(x => x[0] === mode)[1]}؟ تعود البطاقات والرسوم وترتيبها إلى الإعداد الأصلي.`, { ok: "استعادة" }).then(ok => { if (!ok || !box) return; Dsh().resetMode(mode); load(mode); paint(); secCounts(); UI.toast("استُعيد التخطيط الافتراضي"); });
     }
   }
   /* drag and drop inside one list */
