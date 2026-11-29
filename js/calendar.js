@@ -60,10 +60,11 @@
   }
 
   /* ---------- the unified calendar page ---------- */
-  const KINDS = { task: ["المهام", "#7c3aed"], goal: ["الأهداف", "#16a34a"], review: ["مراجعات اللوائح", "#b45309"], board: ["دورات المجالس", "#0f766e"], form: ["الاستبيانات", "#2563eb"], doc: ["وثائق الجمعيات", "#dc2626"], meeting: ["الاجتماعات", "#0891b2"] };
+  const KINDS = { task: ["المهام", "#7c3aed"], goal: ["الأهداف", "#16a34a"], review: ["مراجعات اللوائح", "#b45309"], board: ["دورات المجالس", "#0f766e"], form: ["الاستبيانات", "#2563eb"], doc: ["وثائق الجمعيات", "#dc2626"], meeting: ["الاجتماعات", "#0891b2"], gcal: ["Google Calendar", "#1a73e8"] };
   let filt = { kinds: Object.keys(KINDS), assoc: "" };
-  try { const s = JSON.parse(localStorage.getItem("app-cal-filt") || "null"); if (s){ if (!s.v4 && Array.isArray(s.kinds)) s.kinds = [...new Set([...s.kinds, "doc", "meeting"])]; filt = { ...filt, ...s, v4: true }; } } catch {}
-  function events(){
+  try { const s = JSON.parse(localStorage.getItem("app-cal-filt") || "null"); if (s){ if (!s.v4 && Array.isArray(s.kinds)) s.kinds = [...new Set([...s.kinds, "doc", "meeting"])]; if (!s.v5 && Array.isArray(s.kinds)) s.kinds = [...new Set([...s.kinds, "gcal"])]; filt = { ...filt, ...s, v4: true, v5: true }; } } catch {}
+  // every item from the sections (no filters): the page filters it, the Google Calendar sync sends it
+  function allEvents(){
     const out = [], T = window.Tasks;
     if (T && T.list) T.list.filter(t => !t.parentId && !t.archived && t.due && t.status !== "cancelled").forEach(t => out.push({ key: "t:" + t.id, date: t.due, time: t.time, title: t.title, kind: "task", kindLabel: "مهمة", color: window.TaskCore ? TaskCore.PR[t.priority].color : KINDS.task[1], drag: T.canEdit(t) && t.status !== "done", done: t.status === "done", task: t.id }));
     if (window.Life) Life.goals().filter(g => g.due).forEach(g => out.push({ key: "g:" + g.id, date: g.due, title: "🎯 " + g.title, kind: "goal", kindLabel: "موعد هدف", color: KINDS.goal[1], href: "#/life/goals" }));
@@ -76,17 +77,21 @@
       Orgs.meetings().filter(m => m.date).forEach(m => out.push({ key: "m:" + m.id, date: m.date, time: m.time || null, title: `${m.type}${m.number ? " " + m.number : ""} · ${(Assocs.byId(m.assocId) || {}).name || ""}`, kind: "meeting", kindLabel: "اجتماع", color: KINDS.meeting[1], assoc: (Assocs.byId(m.assocId) || {}).name, href: "#/orgs/meetings" }));
     }
     (window.FormsList ? FormsList() : []).filter(f => f.settings && f.settings.closeAt).forEach(f => out.push({ key: "f:" + f.id, date: f.settings.closeAt, title: `إغلاق استبيان: ${f.title}`, kind: "form", kindLabel: "استبيان", color: KINDS.form[1], href: "#/projects/forms" }));
+    return out;
+  }
+  function events(){
+    const out = allEvents().concat(window.GCal ? GCal.events() : []);
     return out.filter(e => filt.kinds.includes(e.kind) && (!filt.assoc || e.assoc === filt.assoc));
   }
   function page(){
     const box = $("calPage"); if (!box || $("calView").closest(".view").hidden) return;
     const assocs = [...new Set((window.Assocs ? Assocs.list() : []).map(a => a.name).filter(Boolean))];
-    $("calFilters").innerHTML = Object.entries(KINDS).map(([k, [l, c]]) => `<label class="cal-f" style="--c:${c}"><input type="checkbox" data-kind="${k}"${filt.kinds.includes(k) ? " checked" : ""}> <span>${l}</span></label>`).join("") +
+    $("calFilters").innerHTML = Object.entries(KINDS).filter(([k]) => k !== "gcal" || (window.GCal && GCal.events().length)).map(([k, [l, c]]) => `<label class="cal-f" style="--c:${c}"><input type="checkbox" data-kind="${k}"${filt.kinds.includes(k) ? " checked" : ""}> <span>${l}</span></label>`).join("") +
       (assocs.length ? `<select class="select" id="calAssoc" aria-label="الجمعية"><option value="">كل الجمعيات</option>${assocs.map(n => `<option${n === filt.assoc ? " selected" : ""}>${esc(n)}</option>`).join("")}</select>` : "");
     render(box, { events: events(), onMove: moveTask, onOpen: openEv });
   }
   async function moveTask(ev, date){ if (!ev.task || !window.Tasks) return; const ok = await Tasks.update(ev.task, { due: date }); if (ok) UI.toast(`نُقلت إلى ${gDay.format(D(date))}`); }
-  function openEv(ev){ if (!ev) return; if (ev.task){ window.TaskDetail && TaskDetail.open(ev.task); return; } if (ev.href) location.hash = ev.href; }
+  function openEv(ev){ if (!ev) return; if (ev.ext !== undefined){ if (ev.ext) window.open(ev.ext, "_blank", "noopener"); return; } if (ev.task){ window.TaskDetail && TaskDetail.open(ev.task); return; } if (ev.href) location.hash = ev.href; }
   const save = () => { try { localStorage.setItem("app-cal-filt", JSON.stringify(filt)); } catch {} };
   $("calFilters") && $("calFilters").addEventListener("change", e => {
     if (e.target.dataset.kind){ const k = e.target.dataset.kind; filt.kinds = e.target.checked ? [...filt.kinds, k] : filt.kinds.filter(x => x !== k); }
@@ -118,8 +123,8 @@
   window.Calendar_ics = ics;
   $("calIcs") && $("calIcs").addEventListener("click", ics);
   $("calAdd") && $("calAdd").addEventListener("click", () => { location.hash = "#/tasks"; setTimeout(() => { const i = $("tkQuickIn"); if (i){ i.focus(); i.value = "موعد "; } }, 200); });
-  ["app:tasks", "app:life", "app:assocs", "app:forms", "app:orgs"].forEach(ev => window.addEventListener(ev, () => { clearTimeout(page._t); page._t = setTimeout(page, 60); }));
+  ["app:tasks", "app:life", "app:assocs", "app:forms", "app:orgs", "app:gcal"].forEach(ev => window.addEventListener(ev, () => { clearTimeout(page._t); page._t = setTimeout(page, 60); }));
   window.addEventListener("app:view", e => { if (e.detail === "calendar") setTimeout(page, 30); });
 
-  window.Calendar = { render, today };
+  window.Calendar = { render, today, allEvents };
 })();

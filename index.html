@@ -33,9 +33,9 @@
 <meta name="apple-mobile-web-app-title" content="نَسَق">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="apple-touch-icon" href="/img/icons/apple-touch-icon.png?v=n2">
-<script src="js/boot.js?v=20261129d"></script>
-<link rel="stylesheet" href="css/library.css?v=20261129d">
-<link rel="stylesheet" href="css/app.css?v=20261129d">
+<script src="js/boot.js?v=20261129e"></script>
+<link rel="stylesheet" href="css/library.css?v=20261129e">
+<link rel="stylesheet" href="css/app.css?v=20261129e">
 </head>
 <body>
 <div class="login" id="login" hidden>
@@ -276,7 +276,8 @@
       </div>
     </section>
     <section class="view" data-view="calendar" hidden>
-      <header class="page-h"><div><p class="crumb">إدارة حياتي الشخصية</p><h1>التقويم الموحد</h1><p class="rq-subh">كل المواعيد والاستحقاقات من الأقسام المتاحة لك، بالتاريخين الهجري والميلادي وتوقيت الرياض. اسحب المهمة إلى يوم آخر لتغيير موعدها.</p></div><div class="actions"><button class="btn" type="button" id="calIcs" title="ملف ICS يُستورد في Google Calendar وOutlook وتقويم Apple">تصدير إلى Google/Outlook</button><button class="btn primary" type="button" id="calAdd">+ موعد</button></div></header>
+      <header class="page-h"><div><p class="crumb">إدارة حياتي الشخصية</p><h1>التقويم الموحد</h1><p class="rq-subh">كل المواعيد والاستحقاقات من الأقسام المتاحة لك، بالتاريخين الهجري والميلادي وتوقيت الرياض. اسحب المهمة إلى يوم آخر لتغيير موعدها.</p></div><div class="actions"><button class="btn" type="button" id="calG" aria-expanded="false" aria-controls="gcPanel">Google Calendar</button><button class="btn" type="button" id="calIcs" title="ملف ICS يُستورد في Google Calendar وOutlook وتقويم Apple">تصدير إلى Google/Outlook</button><button class="btn primary" type="button" id="calAdd">+ موعد</button></div></header>
+      <div class="card gc-panel" id="gcPanel" hidden></div>
       <div class="cal-filters" id="calFilters"></div>
       <div id="calView"><div class="card cal-card" id="calPage"></div></div>
     </section>
@@ -1017,6 +1018,11 @@
           <div class="hr-actions"><label class="btn">اختيار ملف النسخة<input type="file" id="bkFileAll" accept=".json,application/json" hidden></label><span class="muted-text" id="bkCheck"></span></div>
           <div id="bkPlan" hidden></div>
         </section>
+        <section class="card wide" data-atab="links" aria-labelledby="sGc" hidden><div class="card-h"><h2 id="sGc">Google Calendar: المزامنة</h2></div>
+          <p class="muted-text">لتفعيل «المزامنة مع Google Calendar» في التقويم الموحد: من Google Cloud Console للمشروع، فعّل Google Calendar API، وأنشئ OAuth client من نوع Web application وأضف عنوان الموقع في Authorized JavaScript origins، ثم الصق معرّف العميل هنا. المعرّف ليس سراً، ولا يُحفظ أي مفتاح سري في الموقع.</p>
+          <div class="s-row"><label for="sGcalClient">معرّف عميل Google (Client ID)</label><input class="input" id="sGcalClient" dir="ltr" placeholder="1234567890-xxxx.apps.googleusercontent.com" autocomplete="off"></div>
+          <p class="muted-text">يُحفظ مع «حفظ التغييرات». كل مستخدم يربط حسابه في Google بنفسه من صفحة التقويم الموحد.</p>
+        </section>
         <section class="card wide" data-atab="links" aria-labelledby="sCd" hidden><div class="card-h"><h2 id="sCd">Cloudinary: رفع الملفات</h2></div>
           <p class="muted-text">الملفات المرفقة في المهام وملفات PDF في تحليل الوثائق تُرفع إلى حسابك في Cloudinary. من لوحة Cloudinary: Settings › Upload › Upload presets › Add upload preset، واجعل Signing mode = Unsigned.</p>
           <div class="s-row"><label for="cdName">اسم الحساب (Cloud name)</label><input class="input" id="cdName" dir="ltr" placeholder="my-cloud" autocomplete="off"></div>
@@ -1309,41 +1315,42 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js" defer></script>
-<script src="js/prefs.js?v=20261129d" defer></script>
-<script src="js/ui.js?v=20261129d" defer></script>
-<script src="js/library.js?v=20261129d" defer></script>
+<script src="js/prefs.js?v=20261129e" defer></script>
+<script src="js/ui.js?v=20261129e" defer></script>
+<script src="js/library.js?v=20261129e" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/adhan@4.4.3/lib/bundles/adhan.umd.min.js" defer></script>
-<script src="js/cloud.js?v=20261129d" defer></script>
-<script src="js/task-core.js?v=20261129d" defer></script>
-<script src="js/smart-task.js?v=20261129d" defer></script>
-<script src="js/reminders.js?v=20261129d" defer></script>
-<script src="js/life.js?v=20261129d" defer></script>
-<script src="js/home.js?v=20261129d" defer></script>
-<script src="js/calendar.js?v=20261129d" defer></script>
-<script src="js/focus.js?v=20261129d" defer></script>
-<script src="js/tasks.js?v=20261129d" defer></script>
-<script src="js/task-detail.js?v=20261129d" defer></script>
-<script src="js/slider.js?v=20261129d" defer></script>
-<script src="js/settings.js?v=20261129d" defer></script>
-<script src="js/fonts.js?v=20261129d" defer></script>
-<script src="js/hr.js?v=20261129d" defer></script>
-<script src="js/assocs.js?v=20261129d" defer></script>
-<script src="js/orgs.js?v=20261129d" defer></script>
-<script src="js/projects.js?v=20261129d" defer></script>
-<script src="js/forms.js?v=20261129d" defer></script>
-<script src="js/initiatives.js?v=20261129d" defer></script>
-<script src="js/requests.js?v=20261129d" defer></script>
-<script src="js/table-tools.js?v=20261129d" defer></script>
-<script src="js/login.js?v=20261129d" defer></script>
-<script src="js/backup.js?v=20261129d" defer></script>
-<script src="js/notif.js?v=20261129d" defer></script>
-<script src="js/nav.js?v=20261129d" defer></script>
-<script src="js/pwa.js?v=20261129d" defer></script>
-<script src="js/shell.js?v=20261129d" defer></script>
+<script src="js/cloud.js?v=20261129e" defer></script>
+<script src="js/task-core.js?v=20261129e" defer></script>
+<script src="js/smart-task.js?v=20261129e" defer></script>
+<script src="js/reminders.js?v=20261129e" defer></script>
+<script src="js/life.js?v=20261129e" defer></script>
+<script src="js/home.js?v=20261129e" defer></script>
+<script src="js/calendar.js?v=20261129e" defer></script>
+<script src="js/gcal.js?v=20261129e" defer></script>
+<script src="js/focus.js?v=20261129e" defer></script>
+<script src="js/tasks.js?v=20261129e" defer></script>
+<script src="js/task-detail.js?v=20261129e" defer></script>
+<script src="js/slider.js?v=20261129e" defer></script>
+<script src="js/settings.js?v=20261129e" defer></script>
+<script src="js/fonts.js?v=20261129e" defer></script>
+<script src="js/hr.js?v=20261129e" defer></script>
+<script src="js/assocs.js?v=20261129e" defer></script>
+<script src="js/orgs.js?v=20261129e" defer></script>
+<script src="js/projects.js?v=20261129e" defer></script>
+<script src="js/forms.js?v=20261129e" defer></script>
+<script src="js/initiatives.js?v=20261129e" defer></script>
+<script src="js/requests.js?v=20261129e" defer></script>
+<script src="js/table-tools.js?v=20261129e" defer></script>
+<script src="js/login.js?v=20261129e" defer></script>
+<script src="js/backup.js?v=20261129e" defer></script>
+<script src="js/notif.js?v=20261129e" defer></script>
+<script src="js/nav.js?v=20261129e" defer></script>
+<script src="js/pwa.js?v=20261129e" defer></script>
+<script src="js/shell.js?v=20261129e" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/docx-preview@0.3.2/dist/docx-preview.min.js" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js" defer></script>
-<script src="js/dash.js?v=20261129d" defer></script>
-<script src="js/followups.js?v=20261129d" defer></script>
+<script src="js/dash.js?v=20261129e" defer></script>
+<script src="js/followups.js?v=20261129e" defer></script>
 </body>
 </html>

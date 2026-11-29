@@ -9,7 +9,7 @@
     a1: "#9333EA", a2: "#542580", a3: "#7C3AED",
     cLight: "#F3E8FF", cBgDark: "#191919", cBgLight: "#F8F9FC", cSurface: "#FFFFFF", cInk: "#1E293B", cMuted: "#64748B", cLine: "#E2E8F0",
     font: "IBM Plex Sans Arabic", fontSize: 15, radius: "medium",
-    theme: "system", startPage: "home", sliderSeconds: 6,
+    theme: "system", startPage: "home", sliderSeconds: 6, gcalClientId: "",
     home: { prayer: true, tasks: true, slider: true },
   };
   // Google Fonts families drawn for Arabic, with the weights each one has
@@ -40,7 +40,7 @@
     s = upgrade(s);
     const o = { ...DEFAULTS, ...(s || {}) };
     ["a1", "a2", "a3", "cLight", "cBgDark", "cBgLight", "cSurface", "cInk", "cMuted", "cLine"].forEach(k => { if (!/^#[0-9a-f]{6}$/i.test(String(o[k] || ""))) o[k] = DEFAULTS[k]; });
-    ["siteName", "siteNameEn", "tagline", "slogan", "credit"].forEach(k => { if (typeof o[k] !== "string") o[k] = DEFAULTS[k]; });
+    ["siteName", "siteNameEn", "tagline", "slogan", "credit", "gcalClientId"].forEach(k => { if (typeof o[k] !== "string") o[k] = DEFAULTS[k]; });
     if (!String(o.siteName).trim()) o.siteName = DEFAULTS.siteName;
     // the earlier default slogan gives way to the official one (an edited slogan is kept)
     if (o.slogan === "تنظيم أفضل، إنجاز أكبر") o.slogan = DEFAULTS.slogan;

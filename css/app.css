@@ -2239,3 +2239,13 @@ html.gate-wait .gate-loader{display:grid;place-items:center;position:fixed;inset
 /* settings › السلايدر: the welcome slide pinned first */
 .sl-admin-wl .sl-thumb-wl{display:grid;place-items:center;background:linear-gradient(90deg,#2C1942,#191125)}
 .sl-admin-wl .sl-thumb-wl svg,.sl-admin-wl .sl-thumb-wl img{width:60%;height:60%;object-fit:contain}
+
+/* التقويم الموحد › المزامنة مع Google Calendar */
+.gc-panel{padding:18px 20px;margin-bottom:12px;display:flex;flex-direction:column;gap:12px}
+.gc-h{display:flex;gap:14px;align-items:flex-start}.gc-h h2{margin:0 0 4px;font-size:16px}.gc-h p{margin:0;line-height:1.8}
+.gc-logo{flex:none;width:36px;height:36px;border-radius:10px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='3' y='4' width='18' height='17' rx='3' fill='%231a73e8'/%3E%3Crect x='3' y='4' width='18' height='5' rx='2' fill='%23174ea6'/%3E%3Crect x='6' y='11' width='12' height='7' rx='1' fill='%23fff'/%3E%3C/svg%3E") center/24px no-repeat;border:1px solid var(--line)}
+.gc-sec{display:flex;flex-direction:column;gap:8px}.gc-sec>b{font-size:13.5px}
+.gc-g{display:flex;flex-wrap:wrap;gap:6px 18px}
+.gc-note{margin:0;padding:10px 12px;border-radius:10px;background:var(--accent-soft);color:var(--ink-2);font-size:13.5px}
+.gc-st{font-size:13.5px;font-weight:600}.gc-st.ok{color:var(--ok,#16a34a)}.gc-st.warn{color:var(--warn,#b45309)}.gc-st.err{color:var(--danger)}.gc-st.run{color:var(--accent)}
+.gc-sec.gc-row{flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:4px}

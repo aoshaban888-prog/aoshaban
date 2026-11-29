@@ -37,7 +37,7 @@
   function fill(){
     const s = draft;
     if (document.activeElement !== $("sName")) $("sName").value = s.siteName;
-    [["sNameEn", "siteNameEn"], ["sTagline", "tagline"], ["sSlogan", "slogan"], ["sCredit", "credit"]].forEach(([id, k]) => { if ($(id) && document.activeElement !== $(id)) $(id).value = s[k] || ""; });
+    [["sNameEn", "siteNameEn"], ["sTagline", "tagline"], ["sSlogan", "slogan"], ["sCredit", "credit"], ["sGcalClient", "gcalClientId"]].forEach(([id, k]) => { if ($(id) && document.activeElement !== $(id)) $(id).value = s[k] || ""; });
     document.querySelectorAll("#sPalette input[type=color]").forEach(i => { i.value = s[i.dataset.ck]; i.nextElementSibling.textContent = s[i.dataset.ck]; });
     $("sShowName").checked = s.showName;
     $("sLogoSize").value = logoPx(s); $("sLogoSizeV").textContent = logoPx(s) + "px";
@@ -76,7 +76,7 @@
     });
     Object.keys(S.FONTS).forEach(f => $("sFont").append(new Option(f, f)));
     $("sName").addEventListener("input", e => change({ siteName: e.target.value.trim() ? e.target.value : S.DEFAULTS.siteName }));
-    [["sNameEn", "siteNameEn"], ["sTagline", "tagline"], ["sSlogan", "slogan"], ["sCredit", "credit"]].forEach(([id, k]) => $(id) && $(id).addEventListener("input", e => change({ [k]: e.target.value })));
+    [["sNameEn", "siteNameEn"], ["sTagline", "tagline"], ["sSlogan", "slogan"], ["sCredit", "credit"], ["sGcalClient", "gcalClientId"]].forEach(([id, k]) => $(id) && $(id).addEventListener("input", e => change({ [k]: e.target.value })));
     // the full palette (نَسَق): each color editable, linked to the same settings
     const PAL = [["a3", "الثانوي"], ["cLight", "التمييز الفاتح"], ["cBgLight", "خلفية الوضع النهاري"], ["cBgDark", "خلفية الوضع الليلي"], ["cSurface", "الأسطح والبطاقات"], ["cInk", "النص الأساسي"], ["cMuted", "النص الثانوي"], ["cLine", "الحدود"]];
     if ($("sPalette")){ $("sPalette").innerHTML = PAL.map(([k, l]) => `<div><label for="sp_${k}">${l}</label><div class="color"><input type="color" id="sp_${k}" data-ck="${k}"><bdi class="mono"></bdi></div></div>`).join("");
