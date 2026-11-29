@@ -156,6 +156,22 @@ service cloud.firestore {
       allow update: if col in ["lifeGoals", "lifeHabits", "lifeNotes", "lifeReviews"] && allowed() && resource.data.owner == myEmail() && request.resource.data.owner == myEmail();
     }
 
+    // who is online (the header capsule). presencePing holds no name: its id is the sha256 of the email, so every member
+    // can count who is online without learning who; presence (names, titles, last activity) is read by admins and
+    // people given the "presence" permission only. Each person writes only their own two documents.
+    match /presencePing/{id} {
+      allow read: if allowed();
+      allow write: if allowed() && id == hashing.sha256(myEmail().lower()).toHexString().lower()
+                    && request.resource.data.keys().hasOnly(["devices"]);
+      allow delete: if allowed() && id == hashing.sha256(myEmail().lower()).toHexString().lower();
+    }
+    match /presence/{email} {
+      allow read: if perm("presence");
+      allow create, update: if allowed() && email == myEmail() && request.resource.data.email == myEmail() && request.resource.data.role == profile().get("role", "member")
+                    && request.resource.data.keys().hasOnly(["email", "name", "photo", "jobTitle", "role", "devices", "lastActive"]);
+      allow delete: if allowed() && email == myEmail();
+    }
+
     // the private calendar subscription link (Google Calendar «من عنوان URL»): whoever holds the secret token can fetch
     // that one document (never list the collection); only its owner writes or removes it
     match /icsFeeds/{token} {

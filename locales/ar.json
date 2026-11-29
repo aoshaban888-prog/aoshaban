@@ -1,0 +1,12 @@
+{
+  "meta": {
+    "code": "ar",
+    "name": "العربية",
+    "nameEn": "Arabic",
+    "dir": "rtl",
+    "locale": "ar-SA",
+    "default": true,
+    "note": "Arabic is the source language: the interface is written in Arabic in index.html and js/*.js, and each Arabic interface string is the translation key in en.json."
+  },
+  "strings": {}
+}
