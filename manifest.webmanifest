@@ -12,25 +12,25 @@
   "theme_color": "#9333EA",
   "icons": [
     {
-      "src": "/img/icons/icon-192.png",
+      "src": "/img/icons/icon-192.png?v=n2",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/img/icons/icon-512.png",
+      "src": "/img/icons/icon-512.png?v=n2",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/img/icons/icon-maskable-512.png",
+      "src": "/img/icons/icon-maskable-512.png?v=n2",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
     },
     {
-      "src": "/img/brand/nasaq-icon.svg",
+      "src": "/img/brand/nasaq-mark.svg?v=n2",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
@@ -42,7 +42,7 @@
       "url": "/#/tasks",
       "icons": [
         {
-          "src": "/img/icons/icon-192.png",
+          "src": "/img/icons/icon-192.png?v=n2",
           "sizes": "192x192"
         }
       ]
@@ -52,7 +52,7 @@
       "url": "/#/calendar",
       "icons": [
         {
-          "src": "/img/icons/icon-192.png",
+          "src": "/img/icons/icon-192.png?v=n2",
           "sizes": "192x192"
         }
       ]
@@ -62,7 +62,7 @@
       "url": "/#/hr/requests",
       "icons": [
         {
-          "src": "/img/icons/icon-192.png",
+          "src": "/img/icons/icon-192.png?v=n2",
           "sizes": "192x192"
         }
       ]

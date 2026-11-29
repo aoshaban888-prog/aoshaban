@@ -721,7 +721,7 @@ body.pv-open{overflow:hidden}
 html.gate-wait .app,html.gate-on .app{display:none}
 .gate-loader{display:none}
 html.gate-wait .gate-loader{display:grid;place-items:center;position:fixed;inset:0}
-.gate-loader span{width:28px;height:28px;border-radius:50%;border:2.5px solid var(--line);border-top-color:var(--accent);animation:sp .8s linear infinite}
+.gate-loader>span{width:28px;height:28px;border-radius:50%;border:2.5px solid var(--line);border-top-color:var(--accent);animation:sp .8s linear infinite}
 .login{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px 16px;
   background:radial-gradient(900px 500px at 85% -10%,color-mix(in srgb,var(--a1) 12%,transparent),transparent 60%),radial-gradient(800px 500px at 0% 110%,color-mix(in srgb,var(--a2) 10%,transparent),transparent 60%),var(--bg)}
 .lg-card{width:min(400px,100%);background:var(--surface);border:1px solid var(--line-soft);border-radius:20px;box-shadow:0 12px 40px rgba(0,0,0,.08);padding:36px 32px 28px}
@@ -2073,45 +2073,49 @@ body.fx-on{overflow:hidden}
 
 
 /* =================== الهوية: نَسَق | NASAQ =================== */
-/* the icon (inline SVG, transparent): 2×2 rounded squares, the check in the lower-right square */
-.bx-ic{width:36px;height:36px;flex:none;display:block}
-.bx-ic .q1,.bx-ic .q4{fill:var(--bi-p)}.bx-ic .q2,.bx-ic .q3{fill:var(--bi-d)}
-.bx-ic .ck{fill:none;stroke:#fff;stroke-width:3.5;stroke-linecap:round;stroke-linejoin:round}
-img.bx-ic{width:auto;height:36px;max-width:160px;object-fit:contain}
+/* BrandLogo: the official logo files exactly as supplied, framed by CSS (their wide empty margins are cut off) and sized
+   by --bl-w; the box keeps the logo's proportions. The light file in light themes, the dark file in dark themes. */
+.bl{--bl-w:155px;position:relative;display:block;flex:none;width:var(--bl-w);max-width:100%;aspect-ratio:2694/1105;overflow:hidden}
+.bl>img{position:absolute;display:block;width:111.371%;max-width:none;height:auto;left:-6.31%;top:-41.674%;pointer-events:none;user-select:none}
+.bl>img.bl-d{top:-40.063%;display:none}
+.bl:not(.bl-up)>img{max-width:none!important;max-height:none!important;min-width:0!important}
+:root[data-theme]:not([data-theme="light"]) .bl>img.bl-l{display:none}
+:root[data-theme]:not([data-theme="light"]) .bl>img.bl-d{display:block}
+@media (prefers-color-scheme:dark){:root:not([data-theme]) .bl>img.bl-l{display:none}:root:not([data-theme]) .bl>img.bl-d{display:block}}
+/* an admin's uploaded logo: shown whole at the same width */
+.bl.bl-up{aspect-ratio:auto;overflow:visible}.bl.bl-up>img{position:static;width:100%;height:auto;max-height:calc(var(--bl-w) * .6);object-fit:contain;object-position:right center}
+/* the square icon taken from the logo */
+.bm{width:36px;height:36px;flex:none;display:block}
 .bx{display:inline-flex;align-items:center;gap:10px;color:var(--ink);min-width:0}
-.bx-t{display:flex;flex-direction:column;min-width:0;line-height:1.05}
-.bx-ar{font-family:var(--font-ui);font-weight:700;font-size:21px;line-height:1.25;color:var(--ink);white-space:nowrap}
-.bx-en{font-family:"IBM Plex Sans","IBM Plex Sans Arabic",system-ui,sans-serif;font-weight:600;font-size:10px;letter-spacing:.42em;margin-inline-end:-.42em;color:var(--muted);text-transform:uppercase;line-height:1.4;align-self:flex-start;unicode-bidi:isolate}
 .bx-v{flex-direction:column;align-items:center;text-align:center;gap:4px}
-.bx-v .bx-ic{width:76px;height:76px;margin-bottom:10px}.bx-v img.bx-ic{width:auto;height:76px}
-.bx-v .bx-ar{font-size:36px;line-height:1.3}.bx-v .bx-en{font-size:13px;align-self:center;margin-inline-end:0;padding-inline-start:.42em}
-.bx-tag{margin-top:10px;font-size:14.5px;font-weight:500;color:var(--ink-2)}
+.bx-tag{margin-top:12px;font-size:14.5px;font-weight:500;color:var(--ink-2)}
 .bx-slo{font-size:12.5px;color:var(--muted)}
-.bx-c .bx-ar{font-size:19px}
-/* a calm loading motion: the squares light up in turn */
-.bx-anim .q1,.bx-anim .q2,.bx-anim .q3,.bx-anim .q4{animation:bxq 1.6s ease-in-out infinite}
-.bx-anim .q2{animation-delay:.2s}.bx-anim .q4{animation-delay:.4s}.bx-anim .q3{animation-delay:.6s}
+/* a calm loading motion */
+.bl-anim{animation:blp 1.8s ease-in-out infinite}
+@keyframes blp{0%,100%{opacity:1}50%{opacity:.55}}
+.bx-anim .m1,.bx-anim .m2,.bx-anim .m3,.bx-anim .m4{animation:bxq 1.6s ease-in-out infinite}
+.bx-anim .m2{animation-delay:.2s}.bx-anim .m4{animation-delay:.4s}.bx-anim .m3{animation-delay:.6s}
 @keyframes bxq{0%,100%{opacity:1}50%{opacity:.45}}
-@media (prefers-reduced-motion:reduce){.bx-anim .q1,.bx-anim .q2,.bx-anim .q3,.bx-anim .q4{animation:none}}
-:root[data-theme="neon"]{--bi-d:color-mix(in srgb,var(--a2) 60%,#fff)}
+@media (prefers-reduced-motion:reduce){.bl-anim,.bx-anim .m1,.bx-anim .m2,.bx-anim .m3,.bx-anim .m4{animation:none}}
 :root[data-theme="neon"] .brand{background:none;-webkit-background-clip:initial;background-clip:initial;color:var(--ink)}
 
-/* sidebar: icon + نَسَق + NASAQ; folded: the icon only */
+/* sidebar: the logo (155px); folded: the icon only (36px) */
 .side .brand{display:flex;align-items:center;min-height:52px;padding:0 4px;text-decoration:none;flex:1;min-width:0}
-.side .brand .bx-ic{width:var(--logo-h,38px);height:var(--logo-h,38px)}.side .brand img.bx-ic{width:auto}
-.side .brand.bx-noname .bx-t{display:none}
-.app.side-mini .side .brand .bx-t{display:none}
-.app.side-mini .side .brand .bx-ic{width:34px;height:34px}
+.side .brand .bl{--bl-w:var(--logo-w,155px)}.side .brand .bm{display:none}
+.side .brand.bx-noname .bl{display:none}.side .brand.bx-noname .bm{display:block;width:var(--logo-h,38px);height:var(--logo-h,38px)}
+.app.side-mini .side .brand .bl{display:none}
+.app.side-mini .side .brand .bm{display:block;width:36px;height:36px}
 /* top bar on small screens (the sidebar is a drawer there) */
-.top-brand{display:none;text-decoration:none}
-.top-brand .bx-ic{width:28px;height:28px}.top-brand .bx-ar{font-size:17px}
+.top-brand{display:none;text-decoration:none;align-items:center;flex:none}
+.top-brand .bl{--bl-w:120px}
 @media (max-width:900px){.top-brand{display:inline-flex}.top-brand + .crumbs{display:none}}
+@media (max-width:380px){.top-brand .bl{--bl-w:100px}}
 
 /* system loading screen: only while the sign-in state is being checked (no added delay) */
 html.gate-wait .gate-loader{display:grid;place-items:center;position:fixed;inset:0;background:var(--bg)}
-.gl-in .bx-load{flex-direction:column;gap:14px}.gl-in .bx-ic{width:64px;height:64px}.gl-in .bx-ar{font-size:24px;color:var(--ink-2)}
+.gl-in .bl{--bl-w:160px}
 /* the short section loader uses the same icon */
-.pg-logo{background:none;box-shadow:none;width:64px;height:64px;animation:none}.pg-logo .bx-ic{width:56px;height:56px}.pg-arcs{display:none}
+.pg-logo{background:none;box-shadow:none;width:64px;height:64px;animation:none}.pg-logo .bm{width:56px;height:56px}.pg-arcs{display:none}
 
 /* sign-in: Modern SaaS, two panels on wide screens */
 .login{flex-direction:row;align-items:stretch;justify-content:center;gap:0;padding:0;background:var(--bg)}
@@ -2119,7 +2123,8 @@ html.gate-wait .gate-loader{display:grid;place-items:center;position:fixed;inset
 .lg-side{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:32px 16px;min-width:0}
 .lg-card{width:min(420px,100%);border-radius:22px;padding:34px 30px 26px;border:1px solid var(--line);box-shadow:0 1px 2px rgba(15,23,42,.04),0 18px 48px -12px color-mix(in srgb,var(--a1) 22%,transparent)}
 .lg-brand{margin-bottom:18px}
-.lg-logo .bx-v .bx-ic{width:60px;height:60px;margin-bottom:6px}.lg-logo .bx-v .bx-ar{font-size:30px}.lg-logo .bx-tag{margin-top:6px;font-size:13.5px}
+.lg-logo .bl{--bl-w:220px}.lg-logo .bx-tag{margin-top:10px;font-size:13.5px}
+@media (max-width:380px){.lg-logo .bl{--bl-w:190px}}
 .lg-title{margin:0 0 4px;font-size:19px;font-weight:700;text-align:center}
 .lg-sub{margin-bottom:22px}
 .lg-field input{background:var(--surface);border-color:var(--line)}
@@ -2139,9 +2144,9 @@ html.gate-wait .gate-loader{display:grid;place-items:center;position:fixed;inset
   .lg-hero::before,.lg-hero::after{content:"";position:absolute;border-radius:28px;background:rgba(255,255,255,.07)}
   .lg-hero::before{width:220px;height:220px;bottom:-60px;inset-inline-start:-40px}.lg-hero::after{width:140px;height:140px;top:40px;inset-inline-end:-30px}
   .lg-hero-in{position:relative;display:flex;flex-direction:column;align-items:center;gap:22px;text-align:center;max-width:420px}
-  .lg-hero .bx-ic{--bi-p:#fff;--bi-d:rgba(255,255,255,.55);width:92px;height:92px;filter:drop-shadow(0 10px 24px rgba(30,0,60,.35))}
-  .lg-hero .bx-ic .ck{stroke:var(--a1)}
-  .lg-hero .bx-ar{color:#fff;font-size:44px}.lg-hero .bx-en{color:rgba(255,255,255,.75)}.lg-hero .bx-tag{color:rgba(255,255,255,.92);font-size:16px}.lg-hero .bx-slo{color:rgba(255,255,255,.72);font-size:13.5px}
+  /* the hero is purple in both themes: the dark logo (white letters) */
+  .lg-hero .bl{--bl-w:300px}.lg-hero .bl>img.bl-l{display:none}.lg-hero .bl>img.bl-d{display:block}
+  .lg-hero .bx-tag{color:rgba(255,255,255,.92);font-size:16px}.lg-hero .bx-slo{color:rgba(255,255,255,.72);font-size:13.5px}
   .lg-motto{margin:0;font-size:15px;color:rgba(255,255,255,.88)}
   .lg-feats{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;text-align:start;font-size:14px;color:rgba(255,255,255,.9)}
   .lg-feats li{display:flex;gap:10px;align-items:center}
@@ -2151,16 +2156,18 @@ html.gate-wait .gate-loader{display:grid;place-items:center;position:fixed;inset
 
 /* footer */
 .site-foot{margin-top:40px;padding:22px 0 8px;border-top:1px solid var(--line-soft);display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;color:var(--muted);font-size:12.5px}
-.sf-b{display:flex;align-items:center;gap:8px;color:var(--ink-2)}.sf-b .bx-ic{width:20px;height:20px}.sf-b b{font-size:13.5px;font-weight:600}.sf-b b span{color:var(--muted);font-weight:500}
+.sf-b{display:flex;align-items:center;justify-content:center;margin-bottom:6px}.sf-b .bl{--bl-w:105px}
 .site-foot p{margin:0}.sf-t{color:var(--ink-2)}
 
 /* عن النظام */
+.ab-hero .bl{--bl-w:260px}
 .ab-hero{display:flex;justify-content:center;padding:40px 16px;margin-bottom:14px;background:radial-gradient(500px 220px at 50% 0%,var(--accent-soft),transparent 70%),var(--surface)}
 .ab-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.ab-grid .card{padding:20px}.ab-grid h2{margin:0 0 10px;font-size:16px}.ab-grid p{margin:0 0 10px;line-height:1.9;color:var(--ink-2)}
 .ab-motto{font-weight:600;color:var(--accent)!important}.ab-list{margin:0;padding-inline-start:18px;line-height:2;color:var(--ink-2)}
 @media (max-width:760px){.ab-grid{grid-template-columns:minmax(0,1fr)}}
 
 /* settings › الهوية */
+.s-brandpv .bx-c .bl{--bl-w:120px}
 .s-brandpv{display:flex;align-items:center;gap:22px;flex-wrap:wrap;padding:14px;border:1px dashed var(--line);border-radius:12px;margin:6px 0}
 .s-pal{margin:10px 0}.s-pal summary{cursor:pointer;font-size:13.5px;font-weight:600;color:var(--ink-2)}
 .s-pal-g{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}.s-pal-g label{display:block;font-size:12.5px;color:var(--muted);margin-bottom:4px}

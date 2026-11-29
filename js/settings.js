@@ -25,7 +25,7 @@
   function renderBrand(s){
     if (window.Brand) Brand.render();
     const br = document.querySelector(".side .brand");
-    if (br){ br.classList.toggle("bx-noname", !s.showName); br.style.setProperty("--logo-h", Math.max(28, Math.min(64, Math.round(logoPx(s) * 0.68))) + "px"); }
+    if (br){ br.classList.toggle("bx-noname", !s.showName); br.style.setProperty("--logo-h", Math.max(28, Math.min(64, Math.round(logoPx(s) * 0.68))) + "px"); br.style.setProperty("--logo-w", Math.max(110, Math.min(200, Math.round(logoPx(s) / 56 * 155))) + "px"); }
     document.querySelectorAll(".prayer-card").forEach(c => { c.hidden = !s.home.prayer; });
     document.querySelectorAll(".tasks-card").forEach(c => { c.hidden = !s.home.tasks; });
   }

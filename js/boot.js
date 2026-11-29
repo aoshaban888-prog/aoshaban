@@ -77,31 +77,43 @@
   function cache(s){ try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {} }
   let cached = null; try { cached = JSON.parse(localStorage.getItem(KEY) || "null"); } catch {}
   if (/^https?:/.test(location.protocol)) document.documentElement.classList.add("gate-wait");
-  /* ---------- the logo, as reusable pieces: any element with data-brand="icon|compact|horizontal|vertical|loader|footer|name" ----------
-     The icon is drawn inline (transparent) from the brand colors, so it follows the settings and the light/dark theme.
-     An admin's uploaded logo (settings › الهوية) takes the icon's place. */
+  /* ---------- BrandLogo: the one logo component. Any element with data-brand="icon|compact|horizontal|vertical|loader|footer|name" ----------
+     The official logo files are used exactly as supplied (img/brand/nasaq-logo-light.svg / -dark.svg); CSS only frames them
+     (the files carry wide empty margins) and sizes them, keeping their proportions. The light file shows in light themes,
+     the dark one in dark themes (chosen by CSS, so it follows the system theme too). The square icon is taken from the logo
+     for the folded sidebar and small places. An admin's uploaded logo (settings › الهوية) takes the logo's place. */
   const esc = t => String(t ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const LOGO_V = "n2"; // bump when the logo files change, so no old copy is served from a cache
+  const LOGO = { light: `/img/brand/nasaq-logo-light.svg?v=${LOGO_V}`, dark: `/img/brand/nasaq-logo-dark.svg?v=${LOGO_V}`, mark: `/img/brand/nasaq-mark.svg?v=${LOGO_V}` };
+  // the square icon, drawn from the logo's own shapes and colors
+  const MARK = `<rect class="m1" fill="#7b53a2" x="1770" y="470.531" width="489.928" height="489.928" rx="66.065"/><rect class="m2" fill="#542c80" x="2364.913" y="470.531" width="489.928" height="489.928" rx="66.065"/><rect class="m3" fill="#542c80" x="1770" y="1065.443" width="489.928" height="489.928" rx="66.065"/><rect class="m4" fill="#7b54a2" x="2364.913" y="1065.443" width="489.928" height="489.928" rx="66.065"/><path fill="#fff" d="M2680.171,1420.1c17.617.002,31.366-13.912,31.389-31.088l.099-76.307c.012-8.949,7.358-15.563,15.531-15.561,9.017.002,15.82,7.036,15.822,16.251l.013,74.9c.007,34.241-27.197,63.086-61.863,63.086h-158.466c-33.704.002-61.673-27.973-61.673-61.659v-158.534c0-33.437,27.509-61.551,60.875-61.611l80.061-.144c8.976-.016,15.682,7.324,15.647,15.755-.035,8.39-6.696,15.556-15.709,15.565l-78.474.08c-17.725.019-31.155,14.353-31.155,31.832v155.58c0,17.446,13.423,31.829,31.2,31.832L2680.171,1420.1Z"/><path fill="#fff" d="M2528.728,1290.89c-6.714-6.706-6.866-16.285-.826-22.639,6.031-6.345,16.088-6.624,22.502-.205l51.569,51.613,130.864-130.865c6.211-6.211,16.685-4.366,21.819,1.447,5.546,6.278,5.554,15.62-.722,21.896l-140.859,140.843c-6.199,6.198-16.06,6.118-22.168.017L2528.728,1290.89Z"/>`;
   const Brand = {
     s: () => window.siteSettings || merge(null),
-    // the Arabic name with its kashida in the logo (نَــسَــق); stored plainly (نَسَق)
+    LOGO,
+    // the Arabic name with its kashida (نَــسَــق); stored plainly (نَسَق)
     display(n){ n = String(n ?? Brand.s().siteName).trim(); return /^نَ?سَ?ق$/.test(n) ? "نَــسَــق" : n; },
     plain(n){ return String(n ?? Brand.s().siteName).replace(/ـ/g, "").trim(); },
     full(){ const s = Brand.s(); return s.siteNameEn ? `${Brand.plain()} | ${s.siteNameEn}` : Brand.plain(); },
     title(page){ return page ? `${page} · ${Brand.plain()}` : `${Brand.full()} — ${Brand.s().tagline}`; },
+    // the square icon (folded sidebar, section loader, settings preview)
     icon(extra = ""){
-      const s = Brand.s(), dark = isDark(), src = (dark && s.logoDark) || s.logo;
-      if (src) return `<img class="bx-ic bx-img ${extra}" src="${esc(src)}" alt="">`;
-      return `<svg class="bx-ic ${extra}" viewBox="0 0 62 62" aria-hidden="true" focusable="false"><rect class="q1" x="0" y="0" width="28" height="28" rx="8"/><rect class="q2" x="34" y="0" width="28" height="28" rx="8"/><rect class="q3" x="0" y="34" width="28" height="28" rx="8"/><rect class="q4" x="34" y="34" width="28" height="28" rx="8"/><path class="ck" d="M42 47 L47 52 L55 41"/></svg>`;
+      return `<svg class="bm ${extra}" viewBox="1770 470.531 1084.841 1084.84" aria-hidden="true" focusable="false">${MARK}</svg>`;
+    },
+    // the full logo (it already holds نَــسَــق and NASAQ, so no name is written beside it)
+    logo(extra = ""){
+      const s = Brand.s(), alt = esc(Brand.full());
+      if (s.logo) return `<span class="bl bl-up ${extra}" role="img" aria-label="${alt}"><img class="bl-l" src="${esc(s.logo)}" alt=""><img class="bl-d" src="${esc(s.logoDark || s.logo)}" alt=""></span>`;
+      return `<span class="bl ${extra}" role="img" aria-label="${alt}"><img class="bl-l" src="${LOGO.light}" alt="" decoding="async"><img class="bl-d" src="${LOGO.dark}" alt="" decoding="async"></span>`;
     },
     html(kind){
-      const s = Brand.s(), ar = `<span class="bx-ar">${esc(Brand.display())}</span>`, en = s.siteNameEn ? `<span class="bx-en" dir="ltr">${esc(s.siteNameEn)}</span>` : "";
+      const s = Brand.s();
       if (kind === "icon") return Brand.icon();
       if (kind === "name") return esc(Brand.display());
-      if (kind === "compact") return `<span class="bx bx-c">${Brand.icon()}${ar}</span>`;
-      if (kind === "horizontal") return `<span class="bx bx-h">${Brand.icon()}<span class="bx-t">${ar}${en}</span></span>`;
-      if (kind === "vertical") return `<span class="bx bx-v">${Brand.icon()}${ar}${en}${s.tagline ? `<span class="bx-tag">${esc(s.tagline)}</span>` : ""}${s.slogan ? `<span class="bx-slo">${esc(s.slogan)}</span>` : ""}</span>`;
-      if (kind === "loader") return `<span class="bx bx-load">${Brand.icon("bx-anim")}${ar}</span>`;
-      if (kind === "footer") return `<div class="sf-b">${Brand.icon()}<b>${esc(Brand.plain())}${s.siteNameEn ? ` <span>|</span> <span dir="ltr">${esc(s.siteNameEn)}</span>` : ""}</b></div>${s.tagline ? `<p class="sf-t">${esc(s.tagline)}</p>` : ""}<p class="sf-c">${s.credit ? `تطوير وإدارة ${esc(s.credit)} · ` : ""}جميع الحقوق محفوظة © ${new Date().getFullYear()}</p>`;
+      if (kind === "compact") return `<span class="bx bx-c">${Brand.logo()}</span>`;
+      if (kind === "horizontal") return `<span class="bx bx-h">${Brand.logo()}${Brand.icon()}</span>`;
+      if (kind === "vertical") return `<span class="bx bx-v">${Brand.logo()}${s.tagline ? `<span class="bx-tag">${esc(s.tagline)}</span>` : ""}${s.slogan ? `<span class="bx-slo">${esc(s.slogan)}</span>` : ""}</span>`;
+      if (kind === "loader") return `<span class="bx bx-load">${Brand.logo("bl-anim")}</span>`;
+      if (kind === "footer") return `<div class="sf-b">${Brand.logo()}</div>${s.tagline ? `<p class="sf-t">${esc(s.tagline)}</p>` : ""}<p class="sf-c">${s.credit ? `تطوير وإدارة ${esc(s.credit)} · ` : ""}جميع الحقوق محفوظة © ${new Date().getFullYear()}</p>`;
       return "";
     },
     render(root = document){
@@ -110,12 +122,11 @@
       document.querySelectorAll("[data-brand-label]").forEach(el => el.setAttribute("aria-label", Brand.plain()));
       const an = document.querySelector('meta[name="application-name"]'); if (an) an.content = Brand.full();
       const at = document.querySelector('meta[name="apple-mobile-web-app-title"]'); if (at) at.content = Brand.plain();
-      // the tab icon: the admin's logo, otherwise the NASAQ icon files
-      const ic = document.querySelector('link[rel="icon"][type="image/svg+xml"]'); if (ic) ic.href = s.logo || "/img/brand/nasaq-icon.svg";
+      // the tab icon: the admin's logo, otherwise the square icon taken from the logo
+      const ic = document.querySelector('link[rel="icon"][type="image/svg+xml"]'); if (ic) ic.href = s.logo || LOGO.mark;
     },
   };
-  function isDark(){ const t = document.documentElement.getAttribute("data-theme"); return t ? t !== "light" : matchMedia("(prefers-color-scheme: dark)").matches; }
-  window.Brand = Brand;
+  window.Brand = Brand; window.BrandLogo = Brand;
   document.addEventListener("DOMContentLoaded", () => Brand.render());
   new MutationObserver(() => { if (document.readyState !== "loading") Brand.render(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
   window.SiteSettings = { DEFAULTS, FONTS, RADIUS, merge, apply, cache, loadFont: n => { if (FONTS[n]) loadFont(n); } };
