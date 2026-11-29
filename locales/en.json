@@ -267,6 +267,26 @@
     [
       "^حجم (.+)$",
       "{t1} size"
+    ],
+    [
+      "^(\\d+) استحقاقاً خلال 30 يوماً$",
+      "{1} deadlines in the next 30 days"
+    ],
+    [
+      "^الفترة السابقة: (.+)$",
+      "Previous period: {1}"
+    ],
+    [
+      "^مكتملة في (\\d{4})$",
+      "completed in {1}"
+    ],
+    [
+      "^جديدة في (\\d{4})$",
+      "new in {1}"
+    ],
+    [
+      "^([+-]?\\d+) نقطة$",
+      "{1} pts"
     ]
   ],
   "strings": {
@@ -666,6 +686,33 @@
     "مالي": "Finance",
     "صحي": "Health",
     "أسري": "Family",
-    "إيماني": "Faith"
+    "إيماني": "Faith",
+    "المدخرات والأهداف المالية": "Savings & financial goals",
+    "ساعات التعلم والتطوير": "Learning & development hours",
+    "تحليل الاستحقاقات": "Deadlines analysis",
+    "مقارنة الإنجازات بين الفترات": "Period-over-period comparison",
+    "مؤشرات الأداء الشهرية والسنوية": "Monthly & yearly indicators",
+    "قيد الاعتماد الآن": "Pending now",
+    "أُعيدت للتعديل": "Returned for changes",
+    "الطلبات المقدمة": "Requests submitted",
+    "الطلبات المعتمدة": "Requests approved",
+    "أضف هدفاً مالياً": "Add a financial goal",
+    "ساعة تعلّم خلال الفترة": "learning hours in the period",
+    "مهمة تعلّم منجزة بوقت مسجّل": "completed learning tasks with time logged",
+    "مهمة تعلّم مفتوحة": "open learning tasks",
+    "سجّل «الوقت الفعلي» في مهام المجال التعليمي ليظهر هنا": "Log the actual time on learning tasks to see it here",
+    "هذا الأسبوع": "This week",
+    "الأسبوع القادم": "Next week",
+    "بعد أسبوعين": "In 2+ weeks",
+    "الفترة الحالية": "This period",
+    "الفترة السابقة": "Previous period",
+    "التغير": "Change",
+    "نسبة الإنجاز إلى الجديدة": "Completed vs new",
+    "الطلبات التي يحق لك الاطلاع عليها: المقدمة حسب تاريخ التقديم، والمعتمدة حسب تاريخ الاعتماد النهائي في سجلها": "Requests you may view: submitted by submission date, approved by the final approval date in their history",
+    "أهدافك في المجال المالي بقيمتها الحالية والمستهدفة. يراها صاحب الحساب فقط، وتُخفى مع زر إخفاء المعلومات الشخصية": "Your financial goals with current and target values. Only you can see them, and the privacy button hides them",
+    "مجموع «الوقت الفعلي» المسجّل في مهام المجال التعليمي، حسب تاريخ إنجازها": "Total actual time logged on learning tasks, by completion date",
+    "مواعيد الأيام الثلاثين القادمة من التقويم الموحد حسب نوعها، دون المكتملة": "The next 30 days from the unified calendar by type, excluding completed items",
+    "الفترة المختارة مقابل الفترة السابقة لها بنفس الطول": "The chosen period against the previous period of the same length",
+    "آخر 12 شهراً: المهام الجديدة حسب تاريخ الإنشاء والمكتملة حسب تاريخ الإنجاز، ومجموع العام": "Last 12 months: new tasks by creation date and completed tasks by completion date, plus yearly totals"
   }
 }

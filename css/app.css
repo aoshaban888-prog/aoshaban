@@ -2528,3 +2528,18 @@ circle.an-arc{cursor:pointer;outline:none;transition:stroke-width .15s}circle.an
 .dc-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 20px;border-top:1px solid var(--line-soft)}
 .dc-foot .btn svg{width:16px;height:16px;margin-inline-end:6px;vertical-align:-3px}
 @media (max-width:480px){.dc-head,.dc-modes,.dc-body,.dc-foot{padding-inline:14px}.dc-size button{width:22px}}
+
+/* optional charts, round 2 */
+.an-keys-static .an-key{cursor:default}
+.an-key i.sq{width:10px;height:10px;border:0;border-radius:3px;background:var(--c)}
+.an-chip.warn{background:color-mix(in srgb,var(--dv-warn) 14%,transparent);color:var(--dv-warn)}.an-chip.warn b{color:var(--dv-warn)}
+.an-chip.good{background:color-mix(in srgb,var(--dv-good) 12%,transparent)}.an-chip.good b{color:var(--dv-good)}
+.an-sav{display:grid;grid-template-columns:auto minmax(0,1fr) 40px;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;border:1px solid var(--line-soft)}
+.an-sav b{font-size:14px;font-variant-numeric:tabular-nums}.an-sav small{text-align:end;color:var(--muted);font-size:12px}
+.an-cmp{width:100%;border-collapse:collapse;font-size:13px}
+.an-cmp th,.an-cmp td{padding:8px 6px;border-bottom:1px solid var(--line-soft);text-align:start;font-variant-numeric:tabular-nums}
+.an-cmp thead th{font-size:11.5px;font-weight:600;color:var(--muted)}
+.an-cmp tbody th{font-weight:500;color:var(--ink-2)}
+.an-cmp td b{font-size:15px;color:var(--ink)}
+.an-cmp tr:last-child th,.an-cmp tr:last-child td{border-bottom:0}
+.an-empty-box small{display:block;margin-top:4px;font-size:12px}

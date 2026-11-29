@@ -47,6 +47,12 @@
     projects: { label: "تحليل المشاريع", size: "m", icon: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>', note: "مشاريع السجل بنسبة الإنجاز المعتمدة في صفحة المشروع", avail: () => !!window.Projects && can("#/projects/registry"), off: ["personal"] },
     letters: { label: "تحليل الخطابات", size: "m", icon: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3.5 6.5 8.5 6 8.5-6"/>', note: "الخطابات المنشأة خلال الفترة حسب تاريخ الإنشاء", avail: () => can("#/hr/letters"), off: ["personal"] },
     priority: { label: "توزيع المهام حسب الأولوية", size: "s", icon: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>', note: "المهام المفتوحة حالياً حسب أولويتها" },
+    requests: { label: "الطلبات والاعتمادات", size: "m", icon: '<path d="M4 13h4l2 3h4l2-3h4"/><path d="M5.5 5h13L21 13v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5z"/>', note: "الطلبات التي يحق لك الاطلاع عليها: المقدمة حسب تاريخ التقديم، والمعتمدة حسب تاريخ الاعتماد النهائي في سجلها", avail: () => can("#/hr/requests"), off: ["personal"] },
+    savings: { label: "المدخرات والأهداف المالية", size: "m", icon: '<circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .9-3 2s1.3 1.8 3 2 3 .9 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6.5V8M12 16v1.5"/>', note: "أهدافك في المجال المالي بقيمتها الحالية والمستهدفة. يراها صاحب الحساب فقط، وتُخفى مع زر إخفاء المعلومات الشخصية", avail: () => !!window.Life, off: ["work"] },
+    learning: { label: "ساعات التعلم والتطوير", size: "m", icon: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5"/>', note: "مجموع «الوقت الفعلي» المسجّل في مهام المجال التعليمي، حسب تاريخ إنجازها", avail: () => !!window.Life, off: ["work"] },
+    deadlines: { label: "تحليل الاستحقاقات", size: "m", icon: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M12 14v3l2 1"/>', note: "مواعيد الأيام الثلاثين القادمة من التقويم الموحد حسب نوعها، دون المكتملة" },
+    compare: { label: "مقارنة الإنجازات بين الفترات", size: "m", icon: '<path d="M7 20V10M12 20V4M17 20v-7"/>', note: "الفترة المختارة مقابل الفترة السابقة لها بنفس الطول" },
+    monthly: { label: "مؤشرات الأداء الشهرية والسنوية", size: "l", icon: '<path d="M4 20V8M9 20V4M14 20v-9M19 20v-5"/>', note: "آخر 12 شهراً: المهام الجديدة حسب تاريخ الإنشاء والمكتملة حسب تاريخ الإنجاز، ومجموع العام" },
     habits: { label: "العادات اليومية", size: "m", icon: '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 10h18M8 15l2 2 4-4"/>', note: "أيام إنجاز كل عادة خلال الفترة (حتى 60 يوماً)", avail: () => !!(window.Life && Life.habits), off: ["work"] },
   };
   const SIZES = { s: "صغير", m: "متوسط", l: "كبير" };
@@ -270,7 +276,110 @@
       return `<li class="sensitive"><a href="#/life/habits"><span class="an-gt"><b data-i18n-skip>${esc(h.title || h.name || "")}</b><small>${num(done)} / ${num(n)}</small></span><span class="an-strip">${days.slice(-cells).map(x => `<i class="${log[x] ? "on" : ""}" title="${esc(fmtDay.format(D(x)))}"></i>`).join("")}</span><b>${pctOf(done, n)}%</b></a></li>`; }).join("")}</ul>`;
   }
 
-  const DRAW = { trend, status, domain, goals, projects, letters, priority, habits };
+  /* ---------- grouped columns (two or three series per bucket) ---------- */
+  function groupCols(box, B, series, vals, href){
+    const dk = dark() ? 1 : 0, W = Math.max(260, box.clientWidth || 500), H = 180, padL = 30, padB = 22, padT = 8, iw = W - padL - 8, ih = H - padB - padT, n = B.list.length, rtl = document.documentElement.dir !== "ltr", k = series.length;
+    const mx = Math.max(1, ...series.flatMap(s => vals[s.id])), [top, step] = nice(mx), slot = iw / n, bw = Math.max(2, Math.min(14, (slot - 4) / k - 1));
+    let g = ""; for (let v = 0; v <= top + 1e-9; v += step){ const y = (padT + ih - v / top * ih).toFixed(1); g += `<line x1="${padL}" x2="${W - 8}" y1="${y}" y2="${y}" class="an-grid${v === 0 ? " base" : ""}"/><text x="${padL - 6}" y="${+y + 4}" text-anchor="end" class="an-ax">${num(v)}</text>`; }
+    const every = Math.max(1, Math.ceil(n / (W < 480 ? 4 : 7)));
+    B.list.forEach((b, i) => { const cx = rtl ? padL + iw - (i + .5) * slot : padL + (i + .5) * slot;
+      series.forEach((s, j) => { const v = vals[s.id][i]; if (!v) return; const h = v / top * ih, x = cx - (k * (bw + 1)) / 2 + j * (bw + 1);
+        g += `<rect x="${x.toFixed(1)}" y="${(padT + ih - h).toFixed(1)}" width="${bw.toFixed(1)}" height="${h.toFixed(1)}" rx="2" fill="${s.c[dk]}"><title>${esc(b.long)} · ${esc(s.label)}: ${v}</title></rect>`; });
+      if (i % every === 0) g += `<text x="${cx.toFixed(1)}" y="${H - 5}" text-anchor="middle" class="an-ax">${esc(b.label)}</text>`; });
+    const keys = `<div class="an-keys an-keys-static">${series.map(s => `<span class="an-key"><i class="sq" style="--c:${s.c[dk]}"></i>${esc(s.label)} <b>${num(vals[s.id].reduce((a, c) => a + c, 0))}</b></span>`).join("")}</div>`;
+    box.insertAdjacentHTML("beforeend", `${keys}<a class="an-colwrap" href="${href}"><svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}" role="img">${g}</svg></a>`);
+  }
+  const chip = (label, v, tone = "") => `<span class="an-chip${tone ? " " + tone : ""}"><b>${num(v)}</b>${label}</span>`;
+
+  /* ---------- optional: requests & approvals ---------- */
+  // what this person may read of the requests (the site's rules decide); submitted by submittedAt, approved by the final approval in history
+  let reqAll = [];
+  window.addEventListener("app:requests", e => { reqAll = (e.detail && e.detail.all) || []; if (last && visible().includes("requests")) draw(); });
+  const finalAt = r => { const h = (r.history || []).filter(x => x.action === "final"); return h.length ? h[h.length - 1].at : (r.status === "approved" ? ((r.history || []).slice(-1)[0] || {}).at || r.updatedAt : ""); };
+  function requests(box, d){
+    const B = buckets(d.r), at = bucketIndex(B, d.r), sub = B.list.map(() => 0), app = B.list.map(() => 0);
+    reqAll.forEach(r => { let i = at(dayOf(r.submittedAt)); if (i >= 0) sub[i]++; if (r.status === "approved"){ i = at(dayOf(finalAt(r))); if (i >= 0) app[i]++; } });
+    const now = { pending: reqAll.filter(r => r.status === "pending").length, returned: reqAll.filter(r => r.status === "returned").length };
+    box.innerHTML = `<div class="an-chips">${chip("قيد الاعتماد الآن", now.pending, now.pending ? "warn" : "")}${chip("أُعيدت للتعديل", now.returned)}</div>`;
+    if (!sub.some(Boolean) && !app.some(Boolean)){ box.insertAdjacentHTML("beforeend", `<p class="an-empty an-empty-box">${EMPTY}</p>`); return; }
+    groupCols(box, B, [{ id: "sub", label: "الطلبات المقدمة", c: ["#2563EB", "#60A5FA"] }, { id: "app", label: "الطلبات المعتمدة", c: ["#059669", "#10B981"] }], { sub, app }, "#/hr/requests");
+  }
+
+  /* ---------- optional: savings & financial goals ---------- */
+  function savings(box){
+    const gs = window.Life ? Life.goals().filter(g => g.area === "finance" && g.status !== "paused") : [];
+    const rows = gs.map(g => ({ g, p: goalProg(g) })).filter(x => x.p.measurable);
+    if (!rows.length){ box.innerHTML = `<p class="an-empty an-empty-box">${EMPTY}</p><a class="link an-more" href="#/life/finance">أضف هدفاً مالياً</a>`; return; }
+    // totals only within one unit (riyals with riyals)
+    const units = new Map(); rows.filter(x => !x.p.tasks).forEach(({ p }) => { const u = units.get(p.unit) || { cur: 0, tgt: 0 }; u.cur += p.cur; u.tgt += p.tgt; units.set(p.unit, u); });
+    const tot = [...units].map(([u, v]) => `<div class="an-sav sensitive"><b data-i18n-skip>${num(v.cur)} / ${num(v.tgt)} ${esc(u)}</b><span class="an-bt"><i style="width:${Math.min(100, pctOf(v.cur, v.tgt))}%;background:var(--dv-good)"></i></span><small>${Math.min(100, pctOf(v.cur, v.tgt))}%</small></div>`).join("");
+    box.innerHTML = `${tot}<ul class="an-goals">${rows.map(({ g, p }) => `<li class="sensitive"><a href="#/life/finance"><span class="an-gt"><i style="background:#0f766e"></i><b data-i18n-skip>${esc(g.title)}</b>${g.status === "done" ? `<em style="color:var(--dv-good)">✓</em>` : ""}</span><span class="an-gb"><span class="an-bt"><i style="width:${p.pct}%;background:#0f766e"></i></span><b>${p.pct}%</b></span><small>${p.tasks ? `<span>${num(p.cur)} / ${num(p.tgt)} مهام</span>` : `<span data-i18n-skip>${num(p.cur)} / ${num(p.tgt)} ${esc(p.unit)}</span>`}${g.due ? ` · <span>${esc(fmtDate.format(D(g.due)))}</span>` : ""}</small></a></li>`).join("")}</ul>`;
+  }
+
+  /* ---------- optional: learning hours ---------- */
+  // the time actually spent (the task's «الوقت الفعلي») on learning tasks, by the day they were completed
+  function learning(box, d){
+    const B = buckets(d.r), at = bucketIndex(B, d.r), hrs = B.list.map(() => 0);
+    const ts = d.all.filter(t => t.area === "learning");
+    ts.forEach(t => { if (t.status !== "done" || !t.spent) return; const i = at(dayOf(t.doneAt)); if (i >= 0) hrs[i] += t.spent / 60; });
+    const total = hrs.reduce((a, b) => a + b, 0), open = ts.filter(t => !["done", "cancelled"].includes(t.status)).length, doneN = ts.filter(t => t.status === "done" && t.spent && (i => i >= 0)(at(dayOf(t.doneAt)))).length;
+    box.innerHTML = `<p class="an-big"><b>${total.toFixed(1)}</b> <span>ساعة تعلّم خلال الفترة</span></p><div class="an-chips">${chip("مهمة تعلّم منجزة بوقت مسجّل", doneN)}${chip("مهمة تعلّم مفتوحة", open)}</div>`;
+    if (!total){ box.insertAdjacentHTML("beforeend", `<p class="an-empty an-empty-box">${EMPTY}<br><small>سجّل «الوقت الفعلي» في مهام المجال التعليمي ليظهر هنا</small></p>`); return; }
+    columns(box, B, hrs.map(h => +h.toFixed(1)), "#7c3aed", CHARTS.learning.label, "#/life/learning");
+  }
+
+  /* ---------- optional: upcoming deadlines ---------- */
+  function deadlines(box){
+    const td = today(), end = add(td, 30), mode = pref().mode || "all";
+    const evs = (window.Calendar && Calendar.allEvents ? Calendar.allEvents() : []).filter(e => e.date >= td && e.date <= end && !e.done && e.kind !== "gcal").filter(e => {
+      if (mode === "all") return true;
+      if (e.task){ const t = T() && T().byId && T().byId.get(e.task); return t ? (window.Dash ? Dash.inMode(t) : true) : false; }
+      return mode === "personal" ? e.kind === "goal" : e.kind !== "goal";
+    });
+    if (!evs.length){ box.innerHTML = `<p class="an-empty an-empty-box">${EMPTY}</p>`; return; }
+    const weeks = [[0, 7, "هذا الأسبوع"], [8, 14, "الأسبوع القادم"], [15, 30, "بعد أسبوعين"]].map(([a, b, l]) => [l, evs.filter(e => { const x = Math.round((D(e.date) - D(td)) / 864e5); return x >= a && x <= b; }).length]);
+    const kinds = new Map(); evs.forEach(e => { const k = kinds.get(e.kind) || { label: e.kind === "task" ? "المهام" : e.kindLabel || e.kind, color: e.kind === "task" ? "#77519F" : e.color || "var(--accent)", n: 0 }; k.n++; kinds.set(e.kind, k); });
+    const rows = [...kinds.values()].sort((a, b) => b.n - a.n), mx = Math.max(...rows.map(r => r.n));
+    box.innerHTML = `<div class="an-chips">${weeks.map(([l, v]) => chip(l, v, l === "هذا الأسبوع" && v ? "warn" : "")).join("")}</div>
+      <ul class="an-bars">${rows.map(r => `<li><button type="button" data-dhref="#/calendar" title="${esc(r.label)}: ${r.n}"><span class="an-bl">${esc(r.label)}</span><span class="an-bt"><i style="width:${Math.max(2, r.n / mx * 100)}%;background:${esc(r.color)}"></i></span><b>${num(r.n)}</b><small>${pctOf(r.n, evs.length)}%</small></button></li>`).join("")}</ul>
+      <p class="an-sum"><span>${`${num(evs.length)} استحقاقاً خلال 30 يوماً`}</span></p>`;
+  }
+
+  /* ---------- optional: this period against the one before ---------- */
+  function compare(box, d){
+    const n = span(d.r.from, d.r.to), prev = { from: add(d.r.from, -n), to: add(d.r.from, -1) }, td = today();
+    const count = r => {
+      const inR = x => x && x >= r.from && x <= r.to;
+      return { created: d.all.filter(t => inR(dayOf(t.createdAt))).length, done: d.all.filter(t => t.status === "done" && inR(dayOf(t.doneAt))).length,
+        late: d.all.filter(t => { const lf = lateFrom(t); return lf && lf <= td && inR(lf); }).length };
+    };
+    const a = count(d.r), b = count(prev);
+    if (!a.created && !a.done && !b.created && !b.done){ box.innerHTML = `<p class="an-empty an-empty-box">${EMPTY}</p>`; return; }
+    const rate = x => x.created ? Math.round(x.done / x.created * 100) : null;
+    const delta = (x, y, upGood) => { if (!y) return `<span class="dh-kc flat">—</span>`; const pc = Math.round((x - y) / y * 100); if (!pc) return `<span class="dh-kc flat">= 0%</span>`; return `<span class="dh-kc ${(pc > 0) === upGood ? "good" : "bad"}">${pc > 0 ? "↑" : "↓"} ${Math.abs(pc)}%</span>`; };
+    const row = (l, x, y, upGood) => `<tr><th scope="row">${l}</th><td><b>${num(x)}</b></td><td>${num(y)}</td><td>${delta(x, y, upGood)}</td></tr>`;
+    const ra = rate(a), rb = rate(b);
+    box.innerHTML = `<table class="an-cmp"><thead><tr><th></th><th>الفترة الحالية</th><th>الفترة السابقة</th><th>التغير</th></tr></thead><tbody>
+      ${row("المهام الجديدة", a.created, b.created, true)}${row("المهام المكتملة", a.done, b.done, true)}${row("أصبحت متأخرة", a.late, b.late, false)}
+      <tr><th scope="row">نسبة الإنجاز إلى الجديدة</th><td><b>${ra === null ? "—" : ra + "%"}</b></td><td>${rb === null ? "—" : rb + "%"}</td><td>${ra !== null && rb !== null ? `<span class="dh-kc ${ra >= rb ? "good" : "bad"}">${ra - rb >= 0 ? "+" : ""}${ra - rb} نقطة</span>` : `<span class="dh-kc flat">—</span>`}</td></tr></tbody></table>
+      <p class="an-sum muted-text"><span>${`الفترة السابقة: ${fmtDay.format(D(prev.from))} – ${fmtDay.format(D(prev.to))}`}</span></p>`;
+  }
+
+  /* ---------- optional: monthly and yearly indicators (fixed: the last 12 months) ---------- */
+  function monthly(box, d){
+    const td = today(), first = D(td.slice(0, 8) + "01"); first.setMonth(first.getMonth() - 11);
+    const r12 = { from: ymd(first), to: td }, B = { unit: "month", list: [] };
+    for (let i = 0; i < 12; i++){ const m = new Date(first.getFullYear(), first.getMonth() + i, 1, 12); B.list.push({ key: ymd(m).slice(0, 7), label: fmtMon.format(m), long: fmtMonL.format(m) }); }
+    const at = bucketIndex(B, r12), created = B.list.map(() => 0), done = B.list.map(() => 0);
+    d.all.forEach(t => { let i = at(dayOf(t.createdAt)); if (i >= 0) created[i]++; if (t.status === "done"){ i = at(dayOf(t.doneAt)); if (i >= 0) done[i]++; } });
+    const y = td.slice(0, 4), py = String(+y - 1), yr = (yy, f) => d.all.filter(t => f(t).startsWith(yy)).length;
+    const cy = { c: yr(y, t => dayOf(t.createdAt)), d: d.all.filter(t => t.status === "done" && dayOf(t.doneAt).startsWith(y)).length }, cp = { c: yr(py, t => dayOf(t.createdAt)), d: d.all.filter(t => t.status === "done" && dayOf(t.doneAt).startsWith(py)).length };
+    box.innerHTML = `<div class="an-chips">${chip(`مكتملة في ${y}`, cy.d, "good")}${chip(`جديدة في ${y}`, cy.c)}${cp.c || cp.d ? chip(`مكتملة في ${py}`, cp.d) : ""}</div>`;
+    if (!created.some(Boolean) && !done.some(Boolean)){ box.insertAdjacentHTML("beforeend", `<p class="an-empty an-empty-box">${EMPTY}</p>`); return; }
+    groupCols(box, B, [{ id: "c", label: "المهام الجديدة", c: ["#77519F", "#9F7BC7"] }, { id: "d", label: "المهام المكتملة", c: ["#059669", "#10B981"] }], { c: created, d: done }, "#/tasks");
+  }
+
+  const DRAW = { trend, status, domain, goals, projects, letters, priority, habits, requests, savings, learning, deadlines, compare, monthly };
 
   /* ---------- the card ---------- */
   function head(r){
