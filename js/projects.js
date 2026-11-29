@@ -367,7 +367,7 @@
     unsub = db.collection("taskProjects").onSnapshot(s => { all = s.docs.map(x => ({ id: x.id, ...x.data() })); loaded = true; if (rowsDraft && pid){ const p = byId(pid); if (p) p[rowsDraft.key] = rowsDraft.rows; } drawRegistry(); drawReports(); window.dispatchEvent(new CustomEvent("app:projects", { detail: projects() })); }, e => { console.warn("taskProjects", e.code || e); loaded = true; redraw(); });
     redraw();
   }
-  window.Projects = { list: () => projects().slice(), byId, open: openProject, fromInitiative };
+  window.Projects = { list: () => projects().slice(), byId, open: openProject, fromInitiative, progress, health };
   window.addEventListener("app:db", e => connect(e.detail));
   window.addEventListener("app:requests", e => { reqs = e.detail.all || e.detail.mine || []; drawReports(); });
   ["app:tasks", "app:assocs", "app:forms", "app:orgs"].forEach(ev => window.addEventListener(ev, () => { clearTimeout(redraw._t); redraw._t = setTimeout(redraw, 80); }));

@@ -235,6 +235,38 @@
     [
       "^عرض كل (\\d+) مهمة$",
       "Show all {1} tasks"
+    ],
+    [
+      "^(\\d+) عنصراً نشطاً$",
+      "{1} active items"
+    ],
+    [
+      "^كل الأهداف \\((\\d+)\\)$",
+      "All goals ({1})"
+    ],
+    [
+      "^(\\d+) / (\\d+) مهام$",
+      "{1} / {2} tasks"
+    ],
+    [
+      "^حُفظ تخصيص الوضع (.+)$",
+      "Saved the {t1} mode layout"
+    ],
+    [
+      "^استعادة التخطيط الافتراضي للوضع (.+)؟ تعود البطاقات والرسوم وترتيبها إلى الإعداد الأصلي\\.$",
+      "Restore the default layout for the {t1} mode? Cards, charts and their order return to the original setup."
+    ],
+    [
+      "^تحريك (.+) للأعلى$",
+      "Move {t1} up"
+    ],
+    [
+      "^تحريك (.+) للأسفل$",
+      "Move {t1} down"
+    ],
+    [
+      "^حجم (.+)$",
+      "{t1} size"
     ]
   ],
   "strings": {
@@ -585,6 +617,55 @@
     "الفترة الافتراضية للتحليلات": "Default analytics period",
     "متابعة المشاريع والطلبات": "Projects & requests",
     "مقارنة بقبل 7 أيام": "Compared with 7 days ago",
-    "مقارنة بالشهر الماضي": "Compared with last month"
+    "مقارنة بالشهر الماضي": "Compared with last month",
+    "اتجاه الإنجاز": "Completion trend",
+    "توزيع المهام حسب المجال": "Tasks by area",
+    "تقدم الأهداف الشخصية": "Personal goals progress",
+    "تحليل المشاريع": "Projects analysis",
+    "تحليل الخطابات": "Letters analysis",
+    "توزيع المهام حسب الأولوية": "Tasks by priority",
+    "صغير": "Small",
+    "متوسط": "Medium",
+    "كبير": "Large",
+    "لا توجد بيانات كافية للعرض": "Not enough data to show",
+    "تعذّر عرض هذا الرسم": "Couldn't display this chart",
+    "تصفية المهام": "Filter tasks",
+    "المفتوحة": "Open",
+    "مهام العمل الأخرى": "Other work tasks",
+    "مهام شخصية أخرى": "Other personal tasks",
+    "أضف هدفاً قابلاً للقياس": "Add a measurable goal",
+    "أضف عادة": "Add a habit",
+    "الإجمالي": "Total",
+    "نشطة": "Active",
+    "متوقفة": "On hold",
+    "تجاوزت الموعد": "Past due date",
+    "خطاباً خلال الفترة": "letters in the period",
+    "المهام النشطة خلال الفترة حسب مجال الحياة أو المشروع. كثرة المهام لا تعني بالضرورة جهداً أكبر": "Tasks active in the period by life area or project. More tasks do not necessarily mean more effort",
+    "تقدّم كل هدف من مهامه المرتبطة أو من قيمته الحالية نحو المستهدف. لا يُجمع الجانب الروحاني أو الأسري في رقم إجمالي": "Each goal's progress from its linked tasks or its current value toward the target. Spiritual and family life are not reduced to one overall score",
+    "مشاريع السجل بنسبة الإنجاز المعتمدة في صفحة المشروع": "Registry projects with the progress measure used on the project page",
+    "الخطابات المنشأة خلال الفترة حسب تاريخ الإنشاء": "Letters created in the period by creation date",
+    "المهام المفتوحة حالياً حسب أولويتها": "Currently open tasks by priority",
+    "أيام إنجاز كل عادة خلال الفترة (حتى 60 يوماً)": "Days each habit was done in the period (up to 60 days)",
+    "اختر ما تريد ظهوره في صفحتك الرئيسية": "Choose what appears on your home page",
+    "تخصيص الوضع": "Customising mode",
+    "الوضع": "Mode",
+    "الرسوم البيانية الأساسية": "Core charts",
+    "الرسوم البيانية الاختيارية": "Optional charts",
+    "الوحدات التشغيلية": "Page modules",
+    "إعدادات العرض": "Display settings",
+    "الفترة الزمنية الافتراضية للرسوم": "Default chart period",
+    "حفظ التخصيص": "Save customisation",
+    "استعادة الافتراضي": "Restore default",
+    "منخفضة": "Low",
+    "عالية": "High",
+    "عاجلة": "Urgent",
+    "عنصراً نشطاً": "active items",
+    "المكتملة": "Completed",
+    "مهني": "Career",
+    "تعليمي": "Learning",
+    "مالي": "Finance",
+    "صحي": "Health",
+    "أسري": "Family",
+    "إيماني": "Faith"
   }
 }

@@ -28,8 +28,27 @@
   const fullOrder = p => { const o = (p.order || []).filter(k => CARDS[k]); Object.keys(CARDS).forEach((k, i, all) => { if (o.includes(k)) return; const prev = all.slice(0, i).reverse().find(x => o.includes(x)); o.splice(prev ? o.indexOf(prev) + 1 : 0, 0, k); }); return o; };
   // what each mode leaves out (a view of the same data, not separate data)
   const MODE = { all: { cards: [], kpis: [] }, work: { cards: ["life"], kpis: ["goals"] }, personal: { cards: ["work"], kpis: ["inbox", "letters", "projects"] } };
-  const pref = () => ({ ...DEFAULT, ...(window.UserPrefs ? UserPrefs.get("dash", {}) : {}) });
-  const savePref = p => window.UserPrefs && UserPrefs.set("dash", p);
+  /* UserPrefs "dash" = { mode, density, modes: { all|work|personal: { order, hidden, kpis, period, charts } } }
+     Each mode keeps its own layout. Older saved fields (order, hidden, kpis, period at the top level) still apply
+     to a mode that has no layout of its own yet. */
+  const PER_MODE = ["order", "hidden", "kpis", "period", "charts"];
+  const raw = () => (window.UserPrefs ? UserPrefs.get("dash", {}) : {}) || {};
+  const prefFor = m => {
+    const r = raw(), mode = MODE[m] ? m : "all", legacy = {};
+    PER_MODE.forEach(k => { if (r[k] !== undefined) legacy[k] = r[k]; });
+    return { ...DEFAULT, ...legacy, ...((r.modes || {})[mode] || {}), mode, density: r.density || DEFAULT.density };
+  };
+  const pref = () => prefFor(raw().mode);
+  // writes the layout of the mode in p (the current mode unless p.mode says otherwise)
+  const savePref = p => {
+    if (!window.UserPrefs) return;
+    const r = raw(), mode = MODE[p.mode] ? p.mode : "all", own = {};
+    PER_MODE.forEach(k => { if (p[k] !== undefined) own[k] = p[k]; });
+    UserPrefs.set("dash", { ...r, mode: MODE[r.mode] ? r.mode : "all", density: p.density || r.density || DEFAULT.density, modes: { ...(r.modes || {}), [mode]: own } });
+  };
+  const setMode = mode => window.UserPrefs && UserPrefs.set("dash", { ...raw(), mode });
+  // back to the default layout for one mode
+  const resetMode = mode => { if (!window.UserPrefs) return; const r = raw(), modes = { ...(r.modes || {}) }; modes[mode] = { order: DEFAULT.order, hidden: [], kpis: DEFAULT.kpis, period: DEFAULT.period, charts: null }; UserPrefs.set("dash", { ...r, modes }); };
   // personal: tasks of a life area or marked private; work: the rest
   const inMode = t => { const m = pref().mode, personal = t.scope === "personal" || !!t.area; return m === "work" ? !personal : m === "personal" ? personal : true; };
   function layout(){
@@ -41,48 +60,11 @@
     document.querySelectorAll("[data-mode]").forEach(b => b.setAttribute("aria-checked", String(b.dataset.mode === p.mode)));
     document.documentElement.classList.toggle("density-compact", p.density === "compact");
   }
-  document.querySelector(".dh-modes").addEventListener("click", e => { const b = e.target.closest("[data-mode]"); if (!b) return; savePref({ ...pref(), mode: b.dataset.mode }); });
+  document.querySelector(".dh-modes").addEventListener("click", e => { const b = e.target.closest("[data-mode]"); if (!b) return; setMode(b.dataset.mode); });
   window.addEventListener("app:prefs", () => { layout(); draw(); });
 
-  function customize(){
-    let p = pref(); p = { ...p, order: fullOrder(p) };
-    const back = document.createElement("div"); back.className = "ui-scrim";
-    const box = document.createElement("div"); box.className = "ui-dialog dc-dialog"; box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-label", "تخصيص لوحة التحكم");
-    const item = k => `<li draggable="true" data-k="${k}"><span class="dc-grip" aria-hidden="true">⋮⋮</span><label class="s-check"><input type="checkbox" data-show="${k}"${p.hidden.includes(k) ? "" : " checked"}> <span>${CARDS[k][0]}</span></label><span class="dc-mv"><button type="button" data-up="${k}" aria-label="تحريك ${CARDS[k][0]} للأعلى">↑</button><button type="button" data-down="${k}" aria-label="تحريك ${CARDS[k][0]} للأسفل">↓</button></span></li>`;
-    const col = c => p.order.filter(k => CARDS[k] && CARDS[k][1] === c);
-    const paint = () => {
-      box.innerHTML = `<h2>تخصيص لوحة التحكم</h2><p class="muted-text">تُحفظ لحسابك ولا تؤثر على غيرك. اسحب البطاقة أو استخدم الأسهم لترتيبها.</p>
-        <div class="dc-grid"><div><h3>أعلى الصفحة</h3><ul class="dc-list" data-col="top">${col("top").map(item).join("")}</ul><h3>العمود الرئيسي</h3><ul class="dc-list" data-col="main">${col("main").map(item).join("")}</ul></div>
-          <div><h3>العمود الجانبي</h3><ul class="dc-list" data-col="side">${col("side").map(item).join("")}</ul>
-            <h3>المؤشرات الظاهرة</h3><div class="dc-kpis">${KPI.map(([k, l]) => `<label class="s-check"><input type="checkbox" data-kpi-pick="${k}"${p.kpis.includes(k) ? " checked" : ""}> <span>${l}</span></label>`).join("")}</div>
-            <h3>الفترة الافتراضية للتحليلات</h3><select class="select" data-period>${(window.DashAnalytics ? DashAnalytics.PERIODS : []).filter(x => x[0] !== "custom").map(([k, l]) => `<option value="${k}"${(p.period || {}).id === k ? " selected" : ""}>${l}</option>`).join("")}</select>
-            <h3>كثافة العرض</h3><div class="fm-seg" role="radiogroup"><button type="button" role="radio" data-density="comfortable" aria-checked="${p.density !== "compact"}">مريح</button><button type="button" role="radio" data-density="compact" aria-checked="${p.density === "compact"}">مضغوط</button></div></div></div>
-        <div class="ui-actions"><button type="button" class="btn primary" data-x>تم</button><button type="button" class="btn ghost" data-reset>استعادة التخطيط الافتراضي</button></div>`;
-    };
-    const commit = () => { savePref(p); };
-    const move = (k, d) => { const o = p.order.slice(), sameCol = o.filter(x => CARDS[x][1] === CARDS[k][1]), i = sameCol.indexOf(k), j = i + d; if (j < 0 || j >= sameCol.length) return; const a = o.indexOf(k), b = o.indexOf(sameCol[j]); [o[a], o[b]] = [o[b], o[a]]; p = { ...p, order: o }; commit(); paint(); const f = box.querySelector(`[data-${d < 0 ? "up" : "down"}="${k}"]`); if (f) f.focus(); };
-    paint(); document.body.append(back, box);
-    const close = () => { back.remove(); box.remove(); document.removeEventListener("keydown", esc, true); };
-    const esc = e => { if (e.key === "Escape"){ e.stopPropagation(); close(); } };
-    document.addEventListener("keydown", esc, true); back.addEventListener("click", close);
-    box.addEventListener("change", e => {
-      const s = e.target.dataset.show; if (s){ p = { ...p, hidden: e.target.checked ? p.hidden.filter(x => x !== s) : [...p.hidden, s] }; commit(); }
-      if (e.target.dataset.period !== undefined){ p = { ...p, period: { ...(p.period || {}), id: e.target.value } }; commit(); }
-      const k = e.target.dataset.kpiPick; if (k){ p = { ...p, kpis: e.target.checked ? [...p.kpis, k] : p.kpis.filter(x => x !== k) }; commit(); }
-    });
-    box.addEventListener("click", e => {
-      const b = e.target.closest("button"); if (!b) return;
-      if (b.dataset.up) move(b.dataset.up, -1); else if (b.dataset.down) move(b.dataset.down, 1);
-      else if (b.dataset.density){ p = { ...p, density: b.dataset.density }; commit(); paint(); }
-      else if (b.dataset.reset !== undefined){ p = { ...DEFAULT, mode: p.mode }; commit(); paint(); UI.toast("استُعيد التخطيط الافتراضي"); }
-      else if (b.dataset.x !== undefined) close();
-    });
-    let dragK = null;
-    box.addEventListener("dragstart", e => { const li = e.target.closest("[data-k]"); if (li){ dragK = li.dataset.k; e.dataTransfer.effectAllowed = "move"; } });
-    box.addEventListener("dragover", e => { const li = e.target.closest("[data-k]"); if (li && dragK && CARDS[li.dataset.k][1] === CARDS[dragK][1]) e.preventDefault(); });
-    box.addEventListener("drop", e => { const li = e.target.closest("[data-k]"); if (!li || !dragK || li.dataset.k === dragK) return; e.preventDefault(); const o = p.order.filter(x => x !== dragK); o.splice(o.indexOf(li.dataset.k), 0, dragK); p = { ...p, order: o }; dragK = null; commit(); paint(); });
-    box.querySelector("[data-x]").focus();
-  }
+  // «تخصيص لوحة التحكم» opens the side drawer (js/dash-custom.js)
+  const customize = () => { if (window.DashCustom) DashCustom.open(); };
   document.getElementById("dhCustomize").addEventListener("click", customize);
 
   /* ---------- the data, read from what is already loaded ---------- */
@@ -168,7 +150,7 @@
       upcoming: [d.week.length + rev7, rev7 ? `منها ${rev7} مراجعة لائحة` : "مهام مستحقة قريباً", d.week.length + rev7 ? "warn" : "accent"],
     };
     const p = pref(), drop = new Set(MODE[p.mode].kpis);
-    const shown = KPI.filter(([k, , , href]) => p.kpis.includes(k) && !drop.has(k) && ((k === "inbox" || k === "letters") ? can(k === "inbox" ? "#/hr/requests" : "#/hr/letters") : k === "goals" ? !!window.Life : can(href)));
+    const shown = p.kpis.map(k => KPI.find(x => x[0] === k)).filter(Boolean).filter(([k, , , href]) => !drop.has(k) && ((k === "inbox" || k === "letters") ? can(k === "inbox" ? "#/hr/requests" : "#/hr/letters") : k === "goals" ? !!window.Life : can(href)));
     box.classList.toggle("dc-off", !shown.length || p.hidden.includes("kpis"));
     box.innerHTML = shown.map(([k, label, icon]) => { const [n, sub, tone, sens, chg, sp] = val[k];
       return `<button type="button" class="dh-kpi t-${tone}" data-kpi="${k}" aria-label="${label}: ${n}"><span class="dh-kh"><span class="dh-ki">${I(icon)}</span><span class="dh-kt">${label}</span></span><span class="dh-kv"><b class="${sens ? "sensitive" : ""}">${n}</b>${chg || ""}${sp || ""}</span><small>${esc(sub || "")}</small></button>`; }).join("");
@@ -299,7 +281,7 @@
       window.dispatchEvent(new CustomEvent("app:dashdata", { detail: d }));
     }, 30);
   }
-  window.Dash = { pref, savePref, inMode };
+  window.Dash = { pref, prefFor, savePref, setMode, resetMode, inMode, CARDS, KPI, MODE, DEFAULT, fullOrder, can, draw: () => draw() };
   window.addEventListener("app:requests", e => { requests = { inbox: e.detail.inbox || [], mine: e.detail.mine || [] }; draw(); });
   ["app:tasks", "app:assocs", "app:life", "app:auth", "app:db"].forEach(ev => window.addEventListener(ev, draw));
   window.addEventListener("app:view", e => { if (e.detail === "home") draw(); });
