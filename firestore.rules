@@ -156,6 +156,15 @@ service cloud.firestore {
       allow update: if col in ["lifeGoals", "lifeHabits", "lifeNotes", "lifeReviews"] && allowed() && resource.data.owner == myEmail() && request.resource.data.owner == myEmail();
     }
 
+    // the private calendar subscription link (Google Calendar «من عنوان URL»): whoever holds the secret token can fetch
+    // that one document (never list the collection); only its owner writes or removes it
+    match /icsFeeds/{token} {
+      allow get: if token.size() == 40;
+      allow create: if allowed() && token.size() == 40 && request.resource.data.owner == myEmail() && request.resource.data.ics is string && request.resource.data.ics.size() < 900000;
+      allow update: if allowed() && resource.data.owner == myEmail() && request.resource.data.owner == myEmail() && request.resource.data.ics is string && request.resource.data.ics.size() < 900000;
+      allow delete: if allowed() && resource.data.owner == myEmail();
+    }
+
     // per-person preferences: dashboard layout, favourites, notifications read and quiet hours
     match /userPrefs/{email} {
       allow read, write: if allowed() && email == myEmail();

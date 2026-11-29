@@ -1,4 +1,8 @@
-/* Google Calendar sync (per person, from the browser; nothing is kept on a server).
+/* Google Calendar: two ways that work together, both per person.
+   A) The subscription link (ICS feed): a secret link per person that Google Calendar, Outlook or Apple Calendar subscribe
+      to once ("From URL"). The site writes the feed text from the person's own browser into Firestore icsFeeds/<token>
+      (each time they open the site and after changes); /cal/<token>.ics serves it (api/ics.js). No Google setup needed.
+   B) Two-way sync (below), while the site is open:
    - Sends the chosen NASAQ items (tasks, meetings, deadlines, personal goal dates) to a separate calendar «نَسَق»
      in the person's own Google account. Each item has a fixed event id, so re-sending never duplicates; items that
      disappear here are removed there.
@@ -146,27 +150,100 @@
     } finally { busy = false; emit(); }
   }
 
+  /* ---------- A) the subscription link ---------- */
+  let fdb = window.appDb || null, fuser = window.appUser || null, fbusy = false, fready = 0;
+  const F = () => ({ token: "", ...((window.UserPrefs && UserPrefs.get("icsFeed", {})) || {}) });
+  const setF = patch => window.UserPrefs && UserPrefs.set("icsFeed", { ...F(), ...patch });
+  const feedUrl = tk => `${location.origin}/cal/${tk}.ics`;
+  const newToken = () => [...crypto.getRandomValues(new Uint8Array(20))].map(b => b.toString(16).padStart(2, "0")).join("");
+  const dated = e => /^\d{4}-\d{2}-\d{2}$/.test(e.date || "");
+  function feedList(){
+    // from two months back to fourteen months ahead keeps the feed light
+    const from = new Date(Date.now() - 62 * 864e5).toLocaleDateString("en-CA"), to = new Date(Date.now() + 425 * 864e5).toLocaleDateString("en-CA");
+    return Calendar.allEvents().filter(e => dated(e) && e.date >= from && e.date <= to && P().send.includes(groupOf(e.kind)));
+  }
+  async function publish(force = false){
+    const f = F();
+    if (!f.token || !fdb || !fuser || !fuser.email || fbusy || !window.Calendar || !Calendar.allEvents || !Calendar.icsText) return;
+    if (!force && Date.now() < fready){ feedLater(fready - Date.now() + 500); return; }
+    const list = feedList(), sig = hash(JSON.stringify(list.map(e => [e.key, e.date, e.time || "", e.title, !!e.done, e.kind])) + "|" + P().send.join());
+    const prev = lsGet("ics-pub-" + f.token, null);
+    if (!force && prev && prev.sig === sig) return;
+    // the data may still be loading: an empty list never replaces a full feed on its own
+    if (!force && !list.length && prev && prev.n > 3) return;
+    const name = window.Brand ? Brand.plain() : "نَسَق";
+    let text = Calendar.icsText(list, { feed: true, name, desc: `مواعيدك في ${name}: تُحدَّث من المنصة` });
+    if (text.length > 880000){ const today = new Date().toLocaleDateString("en-CA"); text = Calendar.icsText(list.filter(e => e.date >= today).slice(0, 2500), { feed: true, name }); }
+    fbusy = true;
+    try {
+      await fdb.collection("icsFeeds").doc(f.token).set({ owner: fuser.email, ics: text, n: list.length, updatedAt: new Date().toISOString() });
+      lsSet("ics-pub-" + f.token, { sig, n: list.length, at: new Date().toISOString() }); emit();
+    } catch (e){ console.error("ics feed", e); }
+    finally { fbusy = false; }
+  }
+  let feedT = 0;
+  const feedLater = (ms = 8000) => { clearTimeout(feedT); feedT = setTimeout(() => publish(false), ms); };
+  async function feedOn(){
+    if (!fdb || !fuser){ UI.toast("انتظر اكتمال تحميل البيانات ثم حاول", "err"); return; }
+    setF({ token: newToken() }); await publish(true); panel();
+    UI.toast("أُنشئ رابطك الخاص: انسخه وأضفه في Google Calendar");
+  }
+  async function feedOff(renew){
+    const f = F(); if (!f.token) return;
+    const q = renew ? "تجديد الرابط؟ يتوقف الرابط الحالي عن العمل، وتحتاج إضافة الرابط الجديد في Google Calendar مرة أخرى (واحذف القديم من هناك)."
+      : "إيقاف رابط الاشتراك؟ يتوقف تحديث المواعيد في التقويمات المشتركة به، ويمكنك إزالته من Google Calendar.";
+    if (!(await UI.confirm(q, { ok: renew ? "تجديد" : "إيقاف" }))) return;
+    try { if (fdb) await fdb.collection("icsFeeds").doc(f.token).delete(); } catch (e){ console.error(e); }
+    try { localStorage.removeItem("ics-pub-" + f.token); } catch {}
+    if (renew){ setF({ token: newToken() }); await publish(true); UI.toast("جُدّد الرابط: انسخ الجديد"); }
+    else { setF({ token: "" }); UI.toast("أُوقف رابط الاشتراك"); }
+    panel();
+  }
+  async function copyFeed(){
+    const f = F(); if (!f.token) return;
+    try { await navigator.clipboard.writeText(feedUrl(f.token)); UI.toast("نُسخ الرابط"); }
+    catch { const i = $("gcFeedUrl"); if (i){ i.select(); try { document.execCommand("copy"); } catch {} UI.toast("نُسخ الرابط"); } }
+  }
+
   /* ---------- the panel in التقويم الموحد ---------- */
   const fmt = iso => { try { return new Date(iso).toLocaleString("ar-SA-u-nu-latn", { timeZone: TZ, dateStyle: "medium", timeStyle: "short" }); } catch { return iso; } };
   function panel(){
     const box = $("gcPanel"); if (!box || box.hidden) return;
-    const p = P(), last = lsGet("gcal-last", null);
+    const p = P(), last = lsGet("gcal-last", null), f = F(), pub = f.token ? lsGet("ics-pub-" + f.token, null) : null, name = esc(window.Brand ? Brand.plain() : "نَسَق");
     const groups = Object.entries(GROUPS).map(([k, l]) => `<label class="s-check"><input type="checkbox" data-gsend="${k}"${p.send.includes(k) ? " checked" : ""}> ${l}</label>`).join("");
     const show = `<label class="s-check"><input type="checkbox" id="gcShow"${p.show ? " checked" : ""}> عرض مواعيد تقويمي في Google داخل التقويم الموحد (للعرض فقط)</label>`;
-    let html = `<div class="gc-h"><span class="gc-logo" aria-hidden="true"></span><div><h2>المزامنة مع Google Calendar</h2><p class="muted-text">تُرسل المواعيد المختارة إلى تقويم منفصل باسم «${esc(window.Brand ? Brand.plain() : "نَسَق")}» في حسابك أنت في Google، ولا يطّلع عليها غيرك. نقل مهمة إلى يوم آخر في Google يغيّر موعدها هنا.</p></div></div>`;
+    let html = `<div class="gc-h"><span class="gc-logo" aria-hidden="true"></span><div><h2>Google Calendar</h2><p class="muted-text">طريقتان تعملان معاً: <b>رابط الاشتراك</b> يضع مواعيدك في Google ويحدّثها دون أي إعداد، و<b>المزامنة في الاتجاهين</b> تعرض مواعيد Google هنا وتغيّر موعد المهمة إذا نقلتها هناك.</p></div></div>
+      <div class="gc-sec"><b>ماذا يظهر في Google؟</b><div class="gc-g">${groups}</div></div>`;
+    // A) the subscription link
+    html += `<div class="gc-box"><h3>١. رابط الاشتراك <span class="gc-tag">بدون إعداد</span></h3>`;
+    if (!f.token){
+      html += `<p class="muted-text">رابط سري خاص بك تضيفه مرة واحدة في Google Calendar (ويعمل أيضاً مع Outlook وتقويم Apple)، فتبقى مواعيدك هناك وتتحدّث تلقائياً.</p>
+        <div class="hr-actions"><button class="btn primary" type="button" id="gcFeedOn">إنشاء رابطي الخاص</button></div>`;
+    } else {
+      html += `<div class="gc-url"><input class="input" id="gcFeedUrl" readonly dir="ltr" value="${esc(feedUrl(f.token))}" aria-label="رابط الاشتراك"><button class="btn primary" type="button" id="gcFeedCopy">نسخ الرابط</button></div>
+        <ol class="gc-steps"><li>افتح <a href="https://calendar.google.com/calendar/u/0/r/settings/addbyurl" target="_blank" rel="noopener">Google Calendar › إضافة تقويم › من عنوان URL</a> (من الكمبيوتر).</li><li>الصق الرابط واضغط «إضافة تقويم»، فيظهر تقويم «${name}» في حسابك وعلى جوالك.</li></ol>
+        <p class="gc-note">يتحدّث محتوى الرابط كلما فتحت المنصة من أي جهاز، ثم تقرؤه Google بنفسها كل بضع ساعات (لا يمكن تسريعها من هنا). الرابط سري: من يملكه يرى مواعيدك، فلا تشاركه، وإن انكشف جدّده.</p>
+        <div class="gc-sec gc-row">${pub ? `<span class="gc-st ok">فعّال</span><span class="muted-text"> · آخر تحديث ${esc(fmt(pub.at))} · ${pub.n} موعداً</span>` : `<span class="gc-st run">جارٍ التجهيز…</span>`}</div>
+        <div class="hr-actions"><button class="btn small" type="button" id="gcFeedNow">تحديث الآن</button><button class="btn small ghost" type="button" id="gcFeedRenew">تجديد الرابط</button><button class="btn small ghost" type="button" id="gcFeedOff">إيقاف الرابط</button></div>`;
+    }
+    html += `</div>`;
+    // B) two-way sync
+    html += `<div class="gc-box"><h3>٢. المزامنة في الاتجاهين <span class="gc-tag">والمنصة مفتوحة</span></h3>`;
     if (!clientId()){
-      html += `<p class="gc-note">الربط لم يُعدّ بعد: يضيف المسؤول «معرّف عميل Google» من التمكين التقني › الربط.</p>`;
+      html += `<p class="gc-note">لم تُعدّ بعد: يضيف المسؤول «معرّف عميل Google» من التمكين التقني › الربط.</p>`;
     } else if (!p.on){
-      html += `<div class="gc-sec"><b>ماذا يُرسل؟</b><div class="gc-g">${groups}</div>${show}</div><div class="hr-actions"><button class="btn primary" type="button" id="gcConnect">ربط حسابي في Google</button></div>`;
+      html += `<p class="muted-text">تعرض مواعيد تقويمك في Google هنا، وإذا نقلت مهمة إلى يوم آخر في Google يتغيّر موعدها في المنصة. تُرسل المواعيد إلى تقويم منفصل باسم «${name}» في حسابك أنت.</p>${show}
+        <div class="hr-actions"><button class="btn primary" type="button" id="gcConnect">ربط حسابي في Google</button></div>`;
     } else {
       const st = state === "syncing" ? `<span class="gc-st run">جارٍ المزامنة…</span>`
         : state === "auth" || (!valid() && state !== "error") ? `<span class="gc-st warn">انتهت جلسة Google: اضغط «متابعة المزامنة»</span>`
         : state === "error" ? `<span class="gc-st err">تعذّرت المزامنة: ${esc(lastErr)}</span>`
         : `<span class="gc-st ok">متصل</span>`;
-      html += `<div class="gc-sec gc-row">${st}${last ? `<span class="muted-text"> · آخر مزامنة ${esc(fmt(last.at))} · ${last.n} موعداً</span>` : ""}</div>
-        <div class="gc-sec"><b>ماذا يُرسل؟</b><div class="gc-g">${groups}</div>${show}</div>
+      html += `<div class="gc-sec gc-row">${st}${last ? `<span class="muted-text"> · آخر مزامنة ${esc(fmt(last.at))} · ${last.n} موعداً</span>` : ""}</div>${show}
+        ${f.token ? `<p class="gc-note">الطريقتان مفعّلتان، فتظهر المواعيد في تقويمين في Google: تقويم المزامنة وتقويم الرابط. أخفِ أحدهما من قائمة التقويمات في Google إن أردت (علامة الصح بجانب اسمه).</p>` : ""}
         <div class="hr-actions"><button class="btn primary" type="button" id="gcSync">${valid() ? "مزامنة الآن" : "متابعة المزامنة"}</button><button class="btn ghost" type="button" id="gcOff">فصل الربط</button></div>`;
     }
+    html += `</div>`;
     box.innerHTML = html;
   }
   async function connect(){
@@ -185,23 +262,34 @@
     if (e.target.closest("#gcConnect")) connect();
     if (e.target.closest("#gcSync")) sync(true);
     if (e.target.closest("#gcOff")) disconnect();
+    if (e.target.closest("#gcFeedOn")) feedOn();
+    if (e.target.closest("#gcFeedCopy")) copyFeed();
+    if (e.target.closest("#gcFeedNow")) publish(true).then(() => { panel(); UI.toast("حُدّث محتوى الرابط"); });
+    if (e.target.closest("#gcFeedRenew")) feedOff(true);
+    if (e.target.closest("#gcFeedOff")) feedOff(false);
   });
   document.addEventListener("change", e => {
     const k = e.target.dataset && e.target.dataset.gsend;
-    if (k){ const p = P(); setP({ send: e.target.checked ? [...new Set([...p.send, k])] : p.send.filter(x => x !== k) }); later(); }
+    if (k){ const p = P(); setP({ send: e.target.checked ? [...new Set([...p.send, k])] : p.send.filter(x => x !== k) }); if (p.on) later(); if (F().token) feedLater(1500); }
     if (e.target.id === "gcShow"){ setP({ show: e.target.checked }); if (!e.target.checked){ gEvents = []; emit(); } else later(); }
   });
 
   /* ---------- when to sync: after changes (quietly), every 10 minutes, and on coming back to the tab ---------- */
   let laterT = 0;
   const later = (ms = 15000) => { clearTimeout(laterT); laterT = setTimeout(() => sync(false), ms); };
-  ["app:tasks", "app:orgs", "app:assocs", "app:life", "app:forms"].forEach(ev => window.addEventListener(ev, () => { if (P().on) later(); }));
+  ["app:tasks", "app:orgs", "app:assocs", "app:life", "app:forms"].forEach(ev => window.addEventListener(ev, () => { if (P().on) later(); if (F().token) feedLater(); }));
   setInterval(() => { if (P().on && !document.hidden) sync(false); }, 10 * 60000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden && P().on){ const l = lsGet("gcal-last", null); if (!l || Date.now() - new Date(l.at) > 5 * 60000) later(2000); } });
-  window.addEventListener("app:db", () => { if (P().on) later(4000); });
+  window.addEventListener("app:db", e => {
+    fdb = (e.detail && e.detail.db) || null; fuser = (e.detail && e.detail.user) || null;
+    if (P().on) later(4000);
+    // give the sections time to load before the first feed update of this visit
+    fready = Date.now() + 15000; if (F().token) feedLater(16000);
+  });
+  if (fdb){ fready = Date.now() + 15000; if (F().token) feedLater(16000); }
   window.addEventListener("app:gcal", panel);
   window.addEventListener("app:prefs", () => { if ($("gcPanel") && !$("gcPanel").hidden && !busy) panel(); });
   window.addEventListener("app:settings", panel);
 
-  window.GCal = { events: () => (P().on && P().show ? gEvents : []), sync, get on(){ return P().on; } };
+  window.GCal = { events: () => (P().on && P().show ? gEvents : []), sync, publish, get on(){ return P().on; }, get feed(){ return F().token ? feedUrl(F().token) : ""; } };
 })();

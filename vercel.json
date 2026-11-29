@@ -31,5 +31,11 @@
         }
       ]
     }
+  ],
+  "rewrites": [
+    {
+      "source": "/cal/:t",
+      "destination": "/api/ics?t=:t"
+    }
   ]
 }
