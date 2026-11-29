@@ -62,13 +62,13 @@
     $("slPrev").hidden = $("slNext").hidden = dots.hidden = list.length < 2;
     go(idx, true); restart();
   }
-  // the welcome slide's look: the kicker above the headline, light shapes taken from the icon, the official icon on the far side
+  // the welcome slide's look: the kicker above the headline, the official icon (transparent) in a soft halo on the left
   function dressWelcome(el, s){
     el.classList.add("sl-welcome");
     const tx = el.querySelector(".sl-text");
     if (s.kicker){ const k = document.createElement("span"); k.className = "sl-kicker"; k.textContent = s.kicker; tx.prepend(k); }
     const art = document.createElement("div"); art.className = "sl-wl-art"; art.setAttribute("aria-hidden", "true");
-    art.innerHTML = '<span class="sl-geo g1"></span><span class="sl-geo g2"></span><span class="sl-geo g3"></span><span class="sl-geo g4"></span><span class="sl-wl-ic"></span>';
+    art.innerHTML = '<span class="sl-wl-halo"><span class="sl-wl-ic"></span></span>';
     const ic = art.querySelector(".sl-wl-ic");
     if (s.image){ const im = document.createElement("img"); im.alt = ""; im.src = s.image; ic.append(im); }
     else if (window.Brand) ic.innerHTML = Brand.icon();
