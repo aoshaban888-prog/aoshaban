@@ -30,10 +30,11 @@
       { k: "mapUrl", label: "رابط الموقع على الخريطة", dir: "ltr", wide: true, ph: "https://maps.google.com/…" },
     ] },
     { key: "strategy", title: "الهوية الاستراتيجية", fields: [
+      { k: "about", label: "نبذة عن الجمعية", type: "area", wide: true, ph: "تظهر في الخطابات التعريفية وخطابات تسهيل المهمة" },
       { k: "vision", label: "الرؤية", type: "area", wide: true }, { k: "mission", label: "الرسالة", type: "area", wide: true },
       { k: "values", label: "القيم", type: "area", wide: true, ph: "قيمة في كل سطر" },
       { k: "goals", label: "الأهداف الاستراتيجية", type: "area", wide: true, rows: 4, ph: "هدف في كل سطر" },
-    ] },
+    ], table: { k: "awards", title: "إنجازات الجمعية وجوائزها", add: "+ إضافة إنجاز", cols: [{ k: "name", label: "اسم الجائزة", w: 2 }, { k: "rank", label: "المركز المحقق", w: 1.2 }, { k: "scope", label: "نطاق الجائزة", w: 1.4 }, { k: "year", label: "السنة", w: .7, dir: "ltr" }] } },
     { key: "governance", title: "الحوكمة والقيادة", fields: [
       { k: "chairman", label: "رئيس مجلس الإدارة" }, { k: "viceChairman", label: "نائب الرئيس" },
       { k: "ceo", label: "المدير التنفيذي" }, { k: "treasurer", label: "المشرف المالي" },
@@ -114,7 +115,7 @@
     const rows = cur[t.k] || [], cols = t.cols.map(c => (c.w || 1) + "fr").join(" ") + " 32px";
     return `<div class="as-tbl"><span class="as-ul">${esc(t.title)}</span><div class="as-tr as-th" style="--cols:${cols}">${t.cols.map(c => `<span>${esc(c.label)}</span>`).join("")}<span></span></div>
       ${rows.map((r, i) => `<div class="as-tr" style="--cols:${cols}">${t.cols.map(c => `<label><span class="as-cl">${esc(c.label)}</span>${input(c, (r || {})[c.k] ?? "", `${t.k}.${i}.${c.k}`)}</label>`).join("")}<button type="button" class="as-rm" data-rmrow="${t.k}.${i}" aria-label="حذف">${X}</button></div>`).join("")}
-      <button type="button" class="ini-add" data-addrow="${t.k}">+ إضافة عضو</button></div>`;
+      <button type="button" class="ini-add" data-addrow="${t.k}">${esc(t.add || "+ إضافة عضو")}</button></div>`;
   }
   let openG = new Set(["basic"]);
   function renderForm(){
@@ -199,7 +200,8 @@
     if (items.some(a => a.id !== curId && (a.name || "").trim() === name)){ UI.alert(`توجد جمعية مسجّلة باسم «${name}».`); return; }
     const data = { updatedAt: new Date().toISOString(), updatedBy: me };
     FIELD_KEYS.forEach(k => { data[k] = clean(cur[k] ?? ""); });
-    data.board = (cur.board || []).map(r => Object.fromEntries(Object.entries(r || {}).map(([k, v]) => [k, clean(v)]))).filter(r => Object.values(r).some(Boolean));
+    // every table of the form (board members, achievements): trimmed rows, empty ones dropped
+    GROUPS.filter(g => g.table).forEach(g => { data[g.table.k] = (cur[g.table.k] || []).map(r => Object.fromEntries(Object.entries(r || {}).map(([k, v]) => [k, clean(v)]))).filter(r => Object.values(r).some(Boolean)); });
     data.files = cur.files || []; data.logo = cur.logo || null; data.letterheadFile = cur.letterheadFile || null;
     $("asSave").disabled = true; busyNote("جارٍ الحفظ…");
     try {

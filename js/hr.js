@@ -15,7 +15,7 @@
   const CATS = ["التعريف والشهادات", "الدعم والمخاطبات", "التوظيف", "الانضباط وانتهاء الخدمة", "أخرى"];
   const SUFFIXES = ["المحترمين", "المكرمين", "وفقهم الله", "حفظهم الله", "المحترم", "حفظه الله", ""];
   const PREFIXES = [["السادة", "المحترمين"], ["سعادة", "المحترم"], ["معالي", "المحترم"], ["فضيلة", "حفظه الله"], ["المكرم", "المحترم"], ["", ""]];
-  const TPL_VERSION = 4;
+  const TPL_VERSION = 5;
   const HELLO = "السلام عليكم ورحمة الله وبركاته، وبعد:";
   // the closing line is a field with a list of phrases, like the recipient
   const CLOSING = "عبارة الختام";
@@ -199,15 +199,204 @@ ${HELLO}
   const hijriYear = d => +new Intl.DateTimeFormat("en-u-ca-islamic-umalqura-nu-latn", { year: "numeric" }).format(d).replace(/\D/g, "");
   const fmtDateField = s => { const d = new Date(s + "T12:00:00"); return isNaN(d) ? s : `${hijri(d)} هـ الموافق ${greg(d)} م`; };
 
+  /* ---------- dynamic templates (a template with a schema) ----------
+     A template may carry `schema`: { ctxField, contexts: [{ id, label, body, html }], sections: [{ id, label }],
+     fields: [{ id, label, type, def, help, req, contexts: [ids], cond, source, cols, options, after, section, addLabel }] }.
+     - The context chosen in «سياق الخطاب» picks the letter's wording; only the fields of that context are shown.
+     - Field types: text, long, number, hdate, gdate (with the day's name), select, toggle, repeat (a list), table
+       (البيان / التفاصيل), assoc (pick an association: its saved details fill the fields that name a source).
+     - In the wording, [[if X]]…[[/if]] shows its text only when X has a value (X&Y both, X|Y either, !X not);
+       a paragraph made only of an optional field hides with it. Hidden parts are only hidden, so hand edits stay.
+     Letters saved before keep their own saved page. */
+  const DYN_CTX_FIELD = "سياق الخطاب";
+  const LIC = "[[if الجهة المشرفة&رقم الترخيص]]ونحيطكم علمًا بأن الجمعية مرخصة من {{الجهة المشرفة}}، بموجب الترخيص رقم ({{رقم الترخيص}}).[[/if]]";
+  const GREET = "تهديكم {{اسم الجمعية}} أطيب التحيات، وتتقدم إليكم بوافر الشكر والتقدير على دعمكم المستمر للقطاع غير الربحي، ودوركم المتميز والملموس في خدمة المجتمع.";
+  const ACH = "[[if إدراج إنجازات الجمعية&إنجازات الجمعية]]وتفخر الجمعية بما حققته من إنجازات متتالية، إذ حصلت على:[[/if]]\n\n{{إنجازات الجمعية}}";
+  const VEH_TAIL = "[[if إدراج بيانات السائق والمركبة&بيانات السائق والمركبة]]، وفق البيانات التالية:[[/if]][[if !إدراج بيانات السائق والمركبة|!بيانات السائق والمركبة]].[[/if]]";
+  const TOWHOM_GENERAL_OLD = `إلى من يهمه الأمر\n\n${HELLO}\n\nتفيد {{اسم الجمعية}} بأن {{موضوع الإفادة}}.\n\nوقد أُعطيت هذه الإفادة بناءً على طلب صاحب الشأن، دون أدنى مسؤولية على الجمعية.\n\n${THANKS}`;
+  const DYN_TOWHOM = {
+    ctxField: DYN_CTX_FIELD,
+    contexts: [
+      { id: "general", label: "إفادة عامة", body: `إلى من يهمه الأمر\n\n${HELLO}\n\nتفيد {{اسم الجمعية}} بأن {{موضوع الإفادة}}[[if اسم المستفيد]]، وذلك بخصوص {{اسم المستفيد}}[[/if]][[if رقم الهوية]]، هوية رقم ({{رقم الهوية}})[[/if]].\n\n{{تفاصيل الإفادة}}\n\nوقد أُعطيت هذه الإفادة [[if الغرض من الإفادة]]لغرض {{الغرض من الإفادة}}، [[/if]]بناءً على طلب صاحب الشأن، دون أدنى مسؤولية على الجمعية.\n\n${THANKS}` },
+      { id: "trip", label: "تسهيل مهمة رحلة", body: `إلى من يهمه الأمر\n\n${HELLO}\n\n${GREET}\n\n${LIC}\n\n{{نبذة عن الجمعية}}\n\n${ACH}\n\n{{مقدمة الخطاب}}\n\nويأتي في مقدمتها برنامج «{{اسم البرنامج}}»، وهو {{نبذة عن البرنامج}}[[if الفئة المستهدفة]]، ويستهدف {{الفئة المستهدفة}}[[/if]][[if أهداف البرنامج]]، ويهدف إلى {{أهداف البرنامج}}[[/if]].\n\nوضمن أنشطة البرنامج، تنظم الجمعية رحلة من {{مدينة الانطلاق}} إلى {{وجهة الرحلة}}، خلال الفترة من {{تاريخ بداية الرحلة}} إلى {{تاريخ نهاية الرحلة}}[[if عدد المشاركين]]، بمشاركة ({{عدد المشاركين}}) مشاركاً[[/if]][[if اسم مشرف الرحلة]]، بإشراف {{اسم مشرف الرحلة}}[[/if]][[if رقم التواصل]] (جوال: {{رقم التواصل}})[[/if]]، [[if الغرض من الخطاب]]وذلك بهدف {{الغرض من الخطاب}}، [[/if]]ونأمل منكم التكرم بتسهيل مهمة المشاركين وتقديم ما يلزم من تعاون${VEH_TAIL}\n\n{{بيانات السائق والمركبة}}\n\n${THANKS}` },
+      { id: "team", label: "تسهيل مهمة فريق عمل", body: `إلى من يهمه الأمر\n\n${HELLO}\n\n${GREET}\n\n${LIC}\n\nونفيدكم بأن فريق «{{اسم الفريق}}» التابع للجمعية سيقوم بمهمة {{طبيعة المهمة}} في {{موقع تنفيذ المهمة}}، خلال الفترة من {{تاريخ بداية المهمة}} إلى {{تاريخ نهاية المهمة}}.\n\n[[if أعضاء الفريق]]ويضم الفريق كلاً من:[[/if]]\n\n{{أعضاء الفريق}}\n\nونأمل منكم التكرم بتسهيل مهمة الفريق[[if التسهيلات المطلوبة]] فيما يخص {{التسهيلات المطلوبة}}[[/if]]${VEH_TAIL}\n\n{{بيانات السائق والمركبة}}\n\n${THANKS}` },
+      { id: "employee", label: "تسهيل مهمة موظف", body: `إلى من يهمه الأمر\n\n${HELLO}\n\n${GREET}\n\nونفيدكم بأن {{اسم الموظف}}[[if رقم الهوية]]، هوية رقم ({{رقم الهوية}})[[/if]]، يعمل لدى الجمعية بوظيفة {{المسمى الوظيفي}}، ومكلّف بمهمة {{طبيعة المهمة}} في {{موقع تنفيذ المهمة}}، خلال الفترة من {{تاريخ بداية المهمة}} إلى {{تاريخ نهاية المهمة}}.\n\nونأمل منكم التكرم بتسهيل مهمته[[if التسهيلات المطلوبة]] فيما يخص {{التسهيلات المطلوبة}}[[/if]] وتقديم ما يلزم من تعاون.\n\n${THANKS}` },
+      { id: "intro", label: "التعريف بالجمعية", body: `إلى من يهمه الأمر\n\n${HELLO}\n\n${GREET}\n\n${LIC}\n\n{{نبذة عن الجمعية}}\n\n${ACH}\n\n{{مقدمة الخطاب}}\n\n[[if الغرض من الخطاب]]وقد أُعدّ هذا الخطاب لغرض {{الغرض من الخطاب}}.[[/if]]\n\n${THANKS}` },
+      { id: "participation", label: "إثبات مشاركة", body: `إلى من يهمه الأمر\n\n${HELLO}\n\nتفيد {{اسم الجمعية}} بأن {{اسم المشارك}}[[if رقم الهوية]]، هوية رقم ({{رقم الهوية}})[[/if]]، قد شارك في {{البرنامج أو الفعالية}}[[if طبيعة المشاركة]] بصفته {{طبيعة المشاركة}}[[/if]]، وذلك بتاريخ {{تاريخ المشاركة}}.\n\nوقد أُعطيت هذه الإفادة [[if الغرض من الإفادة]]لغرض {{الغرض من الإفادة}}، [[/if]]بناءً على طلبه، دون أدنى مسؤولية على الجمعية.\n\n${THANKS}` },
+      { id: "volunteer", label: "إثبات تطوع", body: `إلى من يهمه الأمر\n\n${HELLO}\n\nتفيد {{اسم الجمعية}} بأن {{اسم المتطوع}}[[if رقم الهوية]]، هوية رقم ({{رقم الهوية}})[[/if]]، قد تطوع لدى الجمعية في {{الفرصة التطوعية}}، بإجمالي ({{عدد الساعات التطوعية}}) ساعة تطوعية، اعتباراً من {{تاريخ بداية التطوع}}[[if تاريخ نهاية التطوع]] حتى {{تاريخ نهاية التطوع}}[[/if]].\n\nوقد أُعطيت هذه الإفادة [[if الغرض من الإفادة]]لغرض {{الغرض من الإفادة}}، [[/if]]بناءً على طلبه، دون أدنى مسؤولية على الجمعية.\n\n${THANKS}` },
+      { id: "custom", label: "خطاب مخصص", body: `[[if عنوان الخطاب]]{{عنوان الخطاب}}[[/if]][[if !عنوان الخطاب]]إلى من يهمه الأمر[[/if]]\n\n${HELLO}\n\n{{المقدمة}}\n\n[[if موضوع الخطاب]]الموضوع: {{موضوع الخطاب}}[[/if]]\n\n{{محتوى الخطاب}}\n\n{{بيانات إضافية}}\n\n${THANKS}` },
+    ],
+    sections: [
+      { id: "basic", label: "البيانات الأساسية" }, { id: "assoc", label: "بيانات الجمعية" }, { id: "intro", label: "مقدمة الخطاب" },
+      { id: "ach", label: "إنجازات الجمعية" }, { id: "program", label: "بيانات البرنامج" }, { id: "trip", label: "بيانات الرحلة" },
+      { id: "vehicle", label: "بيانات السائق والمركبة" }, { id: "details", label: "تفاصيل الخطاب" }, { id: "closing", label: "عبارة الختام" },
+    ],
+    fields: [
+      { id: "اختيار الجمعية", label: "اختيار الجمعية من السجل", type: "assoc", section: "assoc", contexts: ["trip", "team", "intro", "employee"], help: "تُجلب بياناتها المسجلة (الترخيص، الجهة المشرفة، النبذة، الإنجازات) ويمكن تعديلها في هذا الخطاب فقط" },
+      { id: "الجهة المشرفة", label: "الجهة المشرفة", type: "text", section: "assoc", contexts: ["trip", "team", "intro"], source: "supervisor" },
+      { id: "رقم الترخيص", label: "رقم الترخيص", type: "text", section: "assoc", contexts: ["trip", "team", "intro"], source: "license" },
+      { id: "نبذة عن الجمعية", label: "نبذة عن الجمعية", type: "long", section: "assoc", contexts: ["trip", "intro"], source: "about" },
+      { id: "مقدمة الخطاب", label: "مقدمة الخطاب", type: "long", section: "intro", contexts: ["trip", "intro"], def: "وتواصل الجمعية رسالتها في تنمية قدرات الشباب ومهاراتهم، من خلال برامج ومبادرات نوعية تسهم في تمكينهم وتطوير قدراتهم." },
+      { id: "إدراج إنجازات الجمعية", label: "إدراج إنجازات الجمعية", type: "toggle", section: "ach", contexts: ["trip", "intro"] },
+      { id: "إنجازات الجمعية", label: "الإنجازات", type: "repeat", section: "ach", contexts: ["trip", "intro"], cond: "إدراج إنجازات الجمعية", source: "awards", addLabel: "إضافة إنجاز",
+        cols: [{ k: "name", label: "اسم الجائزة" }, { k: "rank", label: "المركز المحقق" }, { k: "scope", label: "نطاق الجائزة" }, { k: "year", label: "سنة الحصول عليها", opt: true }] },
+      { id: "اسم البرنامج", label: "اسم البرنامج", type: "text", section: "program", contexts: ["trip"], req: true },
+      { id: "نبذة عن البرنامج", label: "نبذة عن البرنامج", type: "long", section: "program", contexts: ["trip"], req: true },
+      { id: "الفئة المستهدفة", label: "الفئة المستهدفة", type: "text", section: "program", contexts: ["trip"] },
+      { id: "أهداف البرنامج", label: "أهداف البرنامج", type: "long", section: "program", contexts: ["trip"] },
+      { id: "مدينة الانطلاق", label: "مدينة الانطلاق", type: "text", section: "trip", contexts: ["trip"], req: true },
+      { id: "وجهة الرحلة", label: "وجهة الرحلة", type: "text", section: "trip", contexts: ["trip"], req: true },
+      { id: "تاريخ بداية الرحلة", label: "تاريخ بداية الرحلة", type: "hdate", section: "trip", contexts: ["trip"], req: true },
+      { id: "تاريخ نهاية الرحلة", label: "تاريخ نهاية الرحلة", type: "hdate", section: "trip", contexts: ["trip"], req: true, after: "تاريخ بداية الرحلة" },
+      { id: "عدد المشاركين", label: "عدد المشاركين", type: "number", section: "trip", contexts: ["trip"] },
+      { id: "اسم مشرف الرحلة", label: "اسم مشرف الرحلة", type: "text", section: "trip", contexts: ["trip"] },
+      { id: "رقم التواصل", label: "رقم التواصل", type: "text", section: "trip", contexts: ["trip"] },
+      { id: "الغرض من الخطاب", label: "الغرض من الخطاب", type: "text", section: "trip", contexts: ["trip", "intro"] },
+      { id: "إدراج بيانات السائق والمركبة", label: "إدراج بيانات السائق والمركبة", type: "toggle", section: "vehicle", contexts: ["trip", "team"] },
+      { id: "بيانات السائق والمركبة", label: "السائقون والمركبات", type: "table", section: "vehicle", contexts: ["trip", "team"], cond: "إدراج بيانات السائق والمركبة", addLabel: "إضافة سائق أو مركبة", itemLabel: "السائق والمركبة",
+        cols: [{ k: "name", label: "اسم سائق الحافلة" }, { k: "idno", label: "رقم الهوية", sensitive: true }, { k: "type", label: "نوع المركبة", opt: true }, { k: "plate", label: "رقم لوحة الحافلة" }, { k: "phone", label: "رقم التواصل", opt: true }] },
+      // general
+      { id: "موضوع الإفادة", label: "موضوع الإفادة", type: "long", section: "details", contexts: ["general"], req: true, help: "يُكمل جملة «تفيد الجمعية بأن …»" },
+      { id: "اسم المستفيد", label: "اسم المستفيد", type: "text", section: "details", contexts: ["general"] },
+      { id: "رقم الهوية", label: "رقم الهوية", type: "text", section: "details", contexts: ["general", "employee", "participation", "volunteer"], sensitive: true },
+      { id: "تفاصيل الإفادة", label: "تفاصيل الإفادة", type: "long", section: "details", contexts: ["general"] },
+      { id: "الغرض من الإفادة", label: "الغرض من الإفادة", type: "text", section: "details", contexts: ["general", "participation", "volunteer"] },
+      // team / employee
+      { id: "اسم الفريق", label: "اسم الفريق", type: "text", section: "details", contexts: ["team"], req: true },
+      { id: "اسم الموظف", label: "اسم الموظف", type: "text", section: "details", contexts: ["employee"], req: true },
+      { id: "المسمى الوظيفي", label: "المسمى الوظيفي", type: "text", section: "details", contexts: ["employee"], req: true },
+      { id: "طبيعة المهمة", label: "طبيعة المهمة", type: "text", section: "details", contexts: ["team", "employee"], req: true },
+      { id: "موقع تنفيذ المهمة", label: "موقع تنفيذ المهمة", type: "text", section: "details", contexts: ["team", "employee"], req: true },
+      { id: "تاريخ بداية المهمة", label: "تاريخ بداية المهمة", type: "hdate", section: "details", contexts: ["team", "employee"], req: true },
+      { id: "تاريخ نهاية المهمة", label: "تاريخ نهاية المهمة", type: "hdate", section: "details", contexts: ["team", "employee"], req: true, after: "تاريخ بداية المهمة" },
+      { id: "أعضاء الفريق", label: "أعضاء الفريق", type: "repeat", section: "details", contexts: ["team"], addLabel: "إضافة عضو", cols: [{ k: "name", label: "الاسم" }, { k: "role", label: "الدور", opt: true }] },
+      { id: "التسهيلات المطلوبة", label: "التسهيلات المطلوبة", type: "long", section: "details", contexts: ["team", "employee"] },
+      // participation / volunteering
+      { id: "اسم المشارك", label: "اسم المشارك", type: "text", section: "details", contexts: ["participation"], req: true },
+      { id: "البرنامج أو الفعالية", label: "البرنامج أو الفعالية", type: "text", section: "details", contexts: ["participation"], req: true },
+      { id: "طبيعة المشاركة", label: "طبيعة المشاركة", type: "text", section: "details", contexts: ["participation"], help: "مثال: متدرباً، متحدثاً، عضو فريق" },
+      { id: "تاريخ المشاركة", label: "تاريخ المشاركة", type: "hdate", section: "details", contexts: ["participation"], req: true },
+      { id: "اسم المتطوع", label: "اسم المتطوع", type: "text", section: "details", contexts: ["volunteer"], req: true },
+      { id: "الفرصة التطوعية", label: "الفرصة التطوعية", type: "text", section: "details", contexts: ["volunteer"], req: true },
+      { id: "عدد الساعات التطوعية", label: "عدد الساعات التطوعية", type: "number", section: "details", contexts: ["volunteer"], req: true },
+      { id: "تاريخ بداية التطوع", label: "تاريخ بداية التطوع", type: "hdate", section: "details", contexts: ["volunteer"], req: true },
+      { id: "تاريخ نهاية التطوع", label: "تاريخ نهاية التطوع", type: "hdate", section: "details", contexts: ["volunteer"], after: "تاريخ بداية التطوع" },
+      // custom
+      { id: "عنوان الخطاب", label: "عنوان الخطاب", type: "text", section: "details", contexts: ["custom"], help: "بدونه يبدأ الخطاب بـ«إلى من يهمه الأمر»" },
+      { id: "المقدمة", label: "المقدمة", type: "long", section: "details", contexts: ["custom"] },
+      { id: "موضوع الخطاب", label: "موضوع الخطاب", type: "text", section: "details", contexts: ["custom"] },
+      { id: "محتوى الخطاب", label: "محتوى الخطاب", type: "long", section: "details", contexts: ["custom"], req: true },
+      { id: "بيانات إضافية", label: "خانات مخصصة (جدول)", type: "table", section: "details", contexts: ["custom"], addLabel: "إضافة خانة", kv: true, cols: [{ k: "k", label: "البيان" }, { k: "v", label: "التفاصيل" }] },
+      { id: CLOSING, label: CLOSING, type: "closing", section: "closing" },
+    ],
+  };
+  let SCH = null; // the schema of the template in use (null for ordinary templates)
+  const schOf = t => (t && t.schema && Array.isArray(t.schema.fields) && Array.isArray(t.schema.contexts) && t.schema.contexts.length ? t.schema : null);
+  const SF = f => (SCH ? SCH.fields.find(x => x.id === f) : null);
+  const arr = v => { if (Array.isArray(v)) return v; if (typeof v === "string" && v.trim().startsWith("[")) { try { const a = JSON.parse(v); return Array.isArray(a) ? a : []; } catch { return []; } } return []; };
+  const rowFilled = r => r && Object.values(r).some(x => String(x ?? "").trim());
+  function present(name, v){
+    const s = SF(name), x = v[name];
+    if (s && s.type === "toggle") return x === true || x === "1" || x === "true";
+    if (s && (s.type === "repeat" || s.type === "table")) return arr(x).some(rowFilled);
+    return String(x ?? "").trim() !== "";
+  }
+  // "A&B|!C": either (A and B) or (not C)
+  const testCond = (expr, v) => String(expr || "").split("|").some(any => any.split("&").every(t => { t = t.trim(); const neg = t.startsWith("!"); const n = neg ? t.slice(1).trim() : t; const ok = present(n, v); return neg ? !ok : ok; }));
+  const ctxOf = t => { const s = schOf(t); if (!s) return null; const id = values[s.ctxField || DYN_CTX_FIELD]; return s.contexts.find(c => c.id === id) || s.contexts[0]; };
+  const inCtx = (f, id) => !f.contexts || !f.contexts.length || f.contexts.includes(id);
+  const defOf = f => f.def != null ? f.def : f.type === "toggle" ? false : f.type === "repeat" || f.type === "table" ? [] : f.id === CLOSING ? CLOSINGS[0] : "";
+  const itemText = (f, r) => { const c = f.cols || []; const parts = c.map(x => String(r[x.k] ?? "").trim()); if (!parts[0]) return ""; const rest = parts.slice(1).filter((p, i) => p && !(c[i + 1] && c[i + 1].k === "year")); const yr = c.findIndex(x => x.k === "year"); return parts[0] + (rest.length ? " – " + rest.join(" – ") : "") + (yr > 0 && parts[yr] ? ` (${parts[yr]})` : ""); };
+  function repeatHtml(raw, v){
+    const f = SF(raw), items = arr(v[raw]).map(r => itemText(f, r)).filter(Boolean);
+    return items.length ? `<span class="lt-v lt-list lt-long" data-f="${esc(raw)}">${items.map(x => "• " + esc(x)).join("<br>")}</span>` : `<span class="lt-blank" data-f="${esc(raw)}">${esc(raw)}</span>`;
+  }
+  function tableHtml(raw, v){
+    const f = SF(raw), rows = arr(v[raw]).filter(rowFilled), cols = f.cols || [];
+    if (!rows.length) return `<div class="lt-tbl lt-tbl-empty" contenteditable="false" data-f="${esc(raw)}"></div>`;
+    let body = "";
+    if (f.kv) rows.forEach(r => { if (String(r.k ?? "").trim()) body += `<tr><th>${esc(r.k)}</th><td>${esc(r.v ?? "")}</td></tr>`; });
+    else rows.forEach((r, i) => {
+      if (rows.length > 1) body += `<tr class="lt-tbl-g"><th colspan="2">${esc(f.itemLabel || f.label)} (${i + 1})</th></tr>`;
+      cols.forEach(c => { const x = String(r[c.k] ?? "").trim(); if (!x && c.opt) return; body += `<tr><th>${esc(c.label)}</th><td>${x ? esc(x) : "—"}</td></tr>`; });
+    });
+    return `<div class="lt-tbl" contenteditable="false" data-f="${esc(raw)}"><table class="lt-table"><thead><tr><th>البيان</th><th>التفاصيل</th></tr></thead><tbody>${body}</tbody></table></div>`;
+  }
+  const dateOut = (type, s) => { const d = new Date(s + "T12:00:00"); if (isNaN(d)) return s; return type === "gdate" ? `${weekday(d)} ${greg(d)}م الموافق ${hijri(d)}هـ` : `${weekday(d)} ${hijri(d)}هـ الموافق ${greg(d)}م`; };
+  // after the fields are filled: [[if]] parts become marked pieces, a table sits on its own, and a paragraph made only
+  // of an optional field (or a condition) follows it
+  function condPass(html){
+    html = html.replace(/\[\[if ([^\]]+)\]\]([\s\S]*?)\[\[\/if\]\]/g, (_, c, inner) => `<span class="lt-cond" data-cond="${esc(c.replace(/&amp;/g, "&").trim())}">${inner}</span>`);
+    if (!SCH) return html;
+    const tpl = document.createElement("template"); tpl.innerHTML = html;
+    tpl.content.querySelectorAll("p").forEach(p => {
+      const kids = [...p.childNodes].filter(n => n.nodeType === 1 || n.textContent.trim());
+      if (kids.length !== 1 || kids[0].nodeType !== 1) return;
+      const k = kids[0];
+      if (k.classList.contains("lt-cond")){ p.dataset.cond = k.dataset.cond; k.replaceWith(...k.childNodes); return; }
+      const f = k.dataset && k.dataset.f && SF(k.dataset.f);
+      if (f && (!f.req || f.cond)) p.dataset.cond = [f.cond, f.id].filter(Boolean).join("&");
+    });
+    tpl.content.querySelectorAll(".lt-block").forEach(b => { const f = SF(b.dataset.block); if (f) b.dataset.cond = [f.cond, f.id].filter(Boolean).join("&"); });
+    return tpl.innerHTML;
+  }
+  // show or hide the conditional parts for the current values; a paragraph left with no visible text hides too
+  function refreshConds(paper, v){
+    if (!paper) return;
+    paper.querySelectorAll(".lt-body [data-cond]").forEach(el => { el.hidden = !testCond(el.dataset.cond, v); });
+    paper.querySelectorAll(".lt-body p").forEach(p => {
+      if (p.dataset.cond || !p.querySelector(".lt-cond")) return;
+      const c = p.cloneNode(true); c.querySelectorAll("[hidden]").forEach(x => x.remove());
+      p.hidden = !c.textContent.trim();
+    });
+  }
+  // the association picked: its saved details fill the fields that name a source (unless already typed here)
+  const AUTOVAL = {};
+  function fillFromAssoc(name){
+    if (!SCH || !window.Assocs) return false;
+    const a = Assocs.byName ? Assocs.byName(name) : (Assocs.list() || []).find(x => x.name === name); if (!a) return false;
+    let changed = false;
+    SCH.fields.filter(f => f.source).forEach(f => {
+      if (f.type === "repeat" || f.type === "table"){
+        const src = Array.isArray(a[f.source]) ? a[f.source].filter(rowFilled) : [];
+        if (src.length && !arr(values[f.id]).some(rowFilled)){ values[f.id] = src.map(r => ({ ...r })); changed = true; const tg = SCH.fields.find(x => x.type === "toggle" && x.id === f.cond); if (tg && values[tg.id] == null) values[tg.id] = true; }
+        return;
+      }
+      const v = String(a[f.source] ?? "").trim(); if (!v) return;
+      const cur = String(values[f.id] ?? "").trim();
+      if (!cur || cur === AUTOVAL[f.id]){ values[f.id] = v; AUTOVAL[f.id] = v; changed = true; }
+    });
+    return changed;
+  }
+  // before saving: required fields of the chosen context that are shown and empty, and dates in the wrong order
+  function dynProblems(){
+    const t = curTpl(); SCH = schOf(t); if (!SCH) return { missing: [], order: [] };
+    const ctx = ctxOf(t), v = vals(draft()), shown = SCH.fields.filter(f => inCtx(f, ctx.id) && (!f.cond || testCond(f.cond, v)));
+    const missing = shown.filter(f => f.req && !present(f.id, v)).map(f => f.label);
+    const order = shown.filter(f => f.after && values[f.id] && values[f.after] && values[f.id] < values[f.after]).map(f => f.label);
+    return { missing, order };
+  }
+  async function dynOk(){
+    const p = dynProblems();
+    if (p.order.length){ UI.alert(`تحقق من التواريخ: ${p.order.join("، ")} قبل تاريخ البداية`); return false; }
+    if (p.missing.length) return UI.confirm(`خانات أساسية فارغة: ${p.missing.join("، ")}. ستظهر فارغة في الخطاب. متابعة؟`, { ok: "متابعة" });
+    return true;
+  }
+
+  const withSchema = x => x.title === "إلى من يهمه الأمر" && !x.schema ? { ...x, schema: JSON.parse(JSON.stringify(DYN_TOWHOM)) } : x;
+
   /* ---------- fields ---------- */
   const unmark = raw => raw.replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "").replace(/&nbsp;/g, " ").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
   const splitField = r => { const raw = unmark(r); const i = raw.indexOf("|"); return i < 0 ? { name: raw.trim(), def: null } : { name: raw.slice(0, i).trim(), def: raw.slice(i + 1).trim() }; };
   function fieldsOf(body){ const out = []; for (const m of (body || "").matchAll(FIELD_RX)){ const f = splitField(m[1]).name; if (!AUTO.has(f) && !out.includes(f)) out.push(f); } return out; }
   function defaultsOf(body){ const d = {}; for (const m of (body || "").matchAll(FIELD_RX)){ const { name, def } = splitField(m[1]); if (def != null && !(name in d)) d[name] = def; } return d; }
-  const kind = f => f === RECIP ? "recip" : f === CLOSING ? "closing" : /إنجازات|قائمة|بنود|نقاط/.test(f) ? "list" : /تاريخ/.test(f) ? "date" : /راتب|بدل|مبلغ|البدلات|تكلفة|عدد|إجمالي/.test(f) ? "number" : /وصف|سبب|موضوع|هدف|رسالة/.test(f) ? "long" : "text";
+  const kind0 = f => f === RECIP ? "recip" : f === CLOSING ? "closing" : /إنجازات|قائمة|بنود|نقاط/.test(f) ? "list" : /تاريخ/.test(f) ? "date" : /راتب|بدل|مبلغ|البدلات|تكلفة|عدد|إجمالي/.test(f) ? "number" : /وصف|سبب|موضوع|هدف|رسالة/.test(f) ? "long" : "text";
+  const KIND_OF = { text: "text", long: "long", number: "number", hdate: "date", gdate: "date", select: "select", toggle: "toggle", repeat: "repeat", table: "table", assoc: "assoc", closing: "closing" };
+  const kind = f => { const s = SF(f); return s ? (s.id === CLOSING ? "closing" : KIND_OF[s.type] || "text") : kind0(f); };
   function fieldValue(f, vals){
     const v = (vals[f] ?? "").toString().trim();
     if (!v) return null;
+    const sd = SF(f); if (sd && (sd.type === "hdate" || sd.type === "gdate")) return dateOut(sd.type, v);
     if (kind(f) === "date"){ if (/يوم/.test(f)){ const d = new Date(v + "T12:00:00"); return isNaN(d) ? v : `${weekday(d)} ${hijri(d)}هـ`; } return fmtDateField(v); }
     if (kind(f) === "number" && !isNaN(+v)) return (+v).toLocaleString("en-US");
     return v;
@@ -229,6 +418,10 @@ ${HELLO}
   function fieldHtml0(raw, vals){
     raw = splitField(raw).name;
     if (raw === RECIP) return recipHtml(vals);
+    const sk = kind(raw);
+    if (sk === "repeat") return repeatHtml(raw, vals);
+    if (sk === "table") return tableHtml(raw, vals);
+    if (sk === "toggle" || sk === "assoc") return `<span class="lt-hid" data-f="${esc(raw)}"></span>`;
     if (kind(raw) === "list"){ // one line per item, shown as bullets
       const lines = (vals[raw] || "").split("\n").map(l => l.trim()).filter(Boolean);
       return lines.length ? `<span class="lt-v lt-list lt-long" data-f="${esc(raw)}">${lines.map(l => "• " + esc(l.replace(/^[•\-*]\s*/, ""))).join("<br>")}</span>` : `<span class="lt-blank" data-f="${esc(raw)}">${esc(raw)}</span>`;
@@ -275,13 +468,17 @@ ${HELLO}
     return "";
   }
   function genBody(body, vals, isHtml){
+    const tblTok = s => { const m = /^\s*\{\{\s*([^{}]+?)\s*\}\}\s*$/.exec(s || ""); const n = m && splitField(m[1]).name; return n && kind(n) === "table" ? n : null; };
     if (isHtml){
       const tpl = document.createElement("template"); tpl.innerHTML = clean(body);
-      tpl.content.querySelectorAll("p,div,h3,h4").forEach(p => { const c = clsOf(p.textContent); if (c) p.classList.add(c); });
-      return tpl.innerHTML.replace(FIELD_RX, (_, f) => fieldHtml(f, vals));
+      tpl.content.querySelectorAll("p,div,h3,h4").forEach(p => {
+        const c = clsOf(p.textContent); if (c) p.classList.add(c);
+        const tk = tblTok(p.textContent); if (tk && p.parentNode){ const d = document.createElement("div"); d.className = "lt-block"; d.dataset.block = tk; d.textContent = p.textContent.trim(); p.replaceWith(d); }
+      });
+      return condPass(tpl.innerHTML.replace(FIELD_RX, (_, f) => fieldHtml(f, vals)));
     }
     const fill = text => esc(text).replace(FIELD_RX, (_, f) => fieldHtml(f, vals));
-    return (body || "").split(/\n\s*\n/).map(p => { const c = clsOf(p); return `<p${c ? ` class="${c}"` : ""}>${fill(p).replace(/\n/g, "<br>")}</p>`; }).join("");
+    return condPass((body || "").split(/\n\s*\n/).map(p => { const tk = tblTok(p); if (tk) return `<div class="lt-block" data-block="${esc(tk)}">${fieldHtml(tk, vals)}</div>`; const c = clsOf(p); return `<p${c ? ` class="${c}"` : ""}>${fill(p).replace(/\n/g, "<br>")}</p>`; }).join(""));
   }
   const plainToHtml = text => (text || "").split(/\n\s*\n/).map(p => `<p>${esc(p).replace(/\n/g, "<br>")}</p>`).join("") || "<p><br></p>";
   const sealOn = p => ({ sig: !!(p.showSig !== false && seal.sig), stamp: !!(p.showStamp !== false && seal.stamp) });
@@ -373,9 +570,11 @@ ${HELLO}
   const curHead = () => heads.find(h => h.id === $("hrHead").value) || null;
   function draft(){
     const t = curTpl() || { title: "", body: "" };
-    const defs = defaultsOf(t.body);
-    const fields = Object.fromEntries(fieldsOf(t.body).flatMap(f => f === RECIP ? [[f, values[f] || ""], [f + "#p", values[f + "#p"] ?? "السادة"], ...(values[f + "#s"] != null ? [[f + "#s", values[f + "#s"]]] : [])] : [[f, values[f] ?? defs[f] ?? (f === CLOSING ? CLOSINGS[0] : "")]]));
-    return { ref: editingLetter && editingLetter.kind !== "request" ? editingLetter.ref : undefined, title: t.title, body: t.body, html: !!t.html, templateId: t.id || "", headId: $("hrHead").value || "", assoc: $("hrAssoc").value.trim(), date: $("hrDate").value || ymd(new Date()),
+    SCH = schOf(t); const cx = SCH ? ctxOf(t) : null, tb = cx ? cx.body : t.body;
+    const defs = defaultsOf(tb);
+    const fields = Object.fromEntries(fieldsOf(tb).flatMap(f => f === RECIP ? [[f, values[f] || ""], [f + "#p", values[f + "#p"] ?? "السادة"], ...(values[f + "#s"] != null ? [[f + "#s", values[f + "#s"]]] : [])] : [[f, values[f] ?? defs[f] ?? (f === CLOSING ? CLOSINGS[0] : "")]]));
+    if (SCH){ SCH.fields.forEach(f => { if (f.type !== "closing") fields[f.id] = values[f.id] ?? defOf(f); }); fields[SCH.ctxField || DYN_CTX_FIELD] = cx.id; }
+    return { ref: editingLetter && editingLetter.kind !== "request" ? editingLetter.ref : undefined, title: t.title, body: tb, html: cx ? !!cx.html : !!t.html, templateId: t.id || "", headId: $("hrHead").value || "", assoc: $("hrAssoc").value.trim(), date: $("hrDate").value || ymd(new Date()),
              fields, signName: $("hrSignName").value.trim(), signRole: $("hrSignRole").value.trim(), showSig: !pendSign() && $("hrShowSig").checked, showStamp: !pendSign() && $("hrShowStamp").checked };
   }
   const vals = L => ({ ...L.fields, [ASSOC_FIELD]: L.assoc, "صفة المعتمد": L.signRole, "اسم المعتمد": L.signName });
@@ -392,6 +591,7 @@ ${HELLO}
       paper.querySelectorAll(".lt-frame-t").forEach(el => { el.innerHTML = frameHtml(L, fr); });
       relink(paper, L);
       refreshFields(paper, vals(L));
+      refreshConds(paper, vals(L));
       lastVals = vals(L);
       return;
     }
@@ -402,10 +602,11 @@ ${HELLO}
     const signHtml = pend ? PENDING_SIGN : genSign(L, sw);
     if (keep && (force === "sign" || pend)) keep.sign = signHtml;
     const parts = keep ? { ...keep, ...headParts(head), showHdr, showFtr, ...sw, sealPos: null, sealSize: null } :
-      { title: esc(t.title), body: genBody(t.body, vals(L), !!t.html), sign: signHtml, ...headParts(head), showHdr, showFtr, ...sw };
+      { title: esc(t.title), body: genBody(L.body, vals(L), !!L.html), sign: signHtml, ...headParts(head), showHdr, showFtr, ...sw };
     paper.setAttribute("style", paperStyle(head));
     paper.innerHTML = paperInner(L, head, parts, P.editText, P.seal);
     island(paper);
+    refreshConds(paper, vals(L));
     fit(); placeSeal(paper);
     lastVals = vals(L);
   }
@@ -415,7 +616,7 @@ ${HELLO}
     const body = paper.querySelector(".lt-body"); if (!body || !lastVals) return;
     const now = vals(L);
     fieldsOf(L.body).forEach(f => {
-      if (kind(f) === "list" || f === RECIP || body.querySelector(`[data-f="${CSS.escape(f)}"]`)) return;
+      if (["list", "repeat", "table", "toggle", "assoc"].includes(kind(f)) || f === RECIP || body.querySelector(`[data-f="${CSS.escape(f)}"]`)) return;
       const old = AUTO.has(f) ? (lastVals[f] || "").trim() : fieldValue(f, lastVals);
       if (!old || old === (AUTO.has(f) ? (now[f] || "").trim() : fieldValue(f, now))) return;
       const w = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
@@ -446,6 +647,7 @@ ${HELLO}
       if (o === span) return; const t = document.createElement("template"); t.innerHTML = fieldHtml(f, v); o.replaceWith(t.content);
     });
     island($("hrPaper"));
+    refreshConds($("hrPaper"), v);
     lastVals = v;
   }
   $("hrPaper").addEventListener("input", syncFromPaper);
@@ -493,8 +695,9 @@ ${HELLO}
   window.addEventListener("app:view", e => { if (e.detail === "hr/letters") setTimeout(() => { fit(); placeSeal($("hrPaper")); }, 30); });
 
   function renderFields(){
-    const box = $("hrFields"); box.innerHTML = "";
+    const box = $("hrFields"); box.innerHTML = ""; box.classList.remove("hr-dyn");
     const t = curTpl(); if (!t) return;
+    if (schOf(t)){ renderDyn(t); return; }
     fieldsOf(t.body).forEach(f => {
       const row = document.createElement("div"); row.className = "s-row"; row.dataset.f = f;
       const id = "hrf-" + Math.random().toString(36).slice(2, 8);
@@ -527,6 +730,175 @@ ${HELLO}
       box.append(row);
     });
   }
+  /* ---------- the form of a dynamic template: sections that open and close, only the chosen context's fields ---------- */
+  let dynOpen = null;
+  function renderDyn(t){
+    const box = $("hrFields"); box.innerHTML = ""; box.classList.add("hr-dyn");
+    SCH = schOf(t); const ctx = ctxOf(t), v = vals(draft());
+    if (!dynOpen){ try { dynOpen = new Set(JSON.parse(localStorage.getItem("hr-dyn-open") || "null") || ["basic", "details", "trip", "program"]); } catch { dynOpen = new Set(["basic", "details"]); } }
+    const sec = (id, label) => { const d = document.createElement("details"); d.className = "hr-dsec"; d.dataset.sec = id; d.open = dynOpen.has(id);
+      d.innerHTML = `<summary><span>${esc(label)}</span><i class="hr-dsec-n"></i></summary><div class="hr-dsec-b"></div>`;
+      d.addEventListener("toggle", () => { d.open ? dynOpen.add(id) : dynOpen.delete(id); try { localStorage.setItem("hr-dyn-open", JSON.stringify([...dynOpen])); } catch {} });
+      box.append(d); return d.querySelector(".hr-dsec-b"); };
+    // the context first
+    const b0 = sec("basic", (SCH.sections.find(s => s.id === "basic") || { label: "البيانات الأساسية" }).label);
+    const r0 = document.createElement("div"); r0.className = "s-row hr-drow"; r0.dataset.f = SCH.ctxField || DYN_CTX_FIELD;
+    r0.innerHTML = `<label>${esc(SCH.ctxField || DYN_CTX_FIELD)}</label><select class="select"></select><small class="hr-dhelp">تتغير الخانات والصياغة بحسب السياق</small>`;
+    const cs = r0.querySelector("select"); SCH.contexts.forEach(c => cs.append(new Option(c.label, c.id))); cs.value = ctx.id;
+    cs.addEventListener("change", async () => {
+      if (manual && !(await UI.confirm("تغيير سياق الخطاب يعيد إنشاء نصه بالصياغة الجديدة، وتضيع التعديلات اليدوية على النص. متابعة؟", { ok: "تغيير السياق" }))){ cs.value = ctx.id; return; }
+      values[SCH.ctxField || DYN_CTX_FIELD] = cs.value; setManual(false); renderFields(); renderPaper(true);
+    });
+    b0.append(r0);
+    const secs = SCH.sections.filter(s => s.id !== "basic"), known = new Set(SCH.sections.map(s => s.id));
+    secs.forEach(s => {
+      const fs = SCH.fields.filter(f => (f.section === s.id || (!known.has(f.section) && s.id === "details")) && inCtx(f, ctx.id));
+      if (!fs.length) return;
+      const body = sec(s.id, s.label);
+      fs.forEach(f => body.append(dynRow(f, v)));
+    });
+    dynVisibility();
+  }
+  // field rows that depend on another field (the list under its switch) show only when it holds
+  function dynVisibility(){
+    const v = vals(draft());
+    $("hrFields").querySelectorAll(".hr-drow[data-cond]").forEach(r => { r.hidden = !testCond(r.dataset.cond, v); });
+    $("hrFields").querySelectorAll(".hr-dsec").forEach(d => {
+      const rows = [...d.querySelectorAll(".hr-drow")].filter(r => !r.hidden), req = rows.filter(r => r.dataset.req && !present(r.dataset.f, v)).length;
+      const n = d.querySelector(".hr-dsec-n"); n.textContent = req ? `${req} ناقصة` : ""; n.classList.toggle("warn", !!req);
+    });
+    $("hrFields").querySelectorAll(".hr-drow[data-after]").forEach(r => { const f = r.dataset.f, a = r.dataset.after, bad = values[f] && values[a] && values[f] < values[a]; r.classList.toggle("bad", !!bad); const e = r.querySelector(".hr-derr"); if (e) e.hidden = !bad; });
+  }
+  const dynChanged = () => { dynVisibility(); renderPaper(); };
+  function dynRow(f, v){
+    const row = document.createElement("div"); row.className = "s-row hr-drow" + (f.type === "toggle" ? " hr-dtog" : ""); row.dataset.f = f.id;
+    if (f.cond) row.dataset.cond = f.cond; if (f.req) row.dataset.req = "1"; if (f.after) row.dataset.after = f.after;
+    const id = "hrd-" + Math.random().toString(36).slice(2, 8), lbl = `<label for="${id}">${esc(f.label)}${f.req ? ' <b class="hr-req" title="إلزامية">*</b>' : ""}</label>`, help = f.help ? `<small class="hr-dhelp">${esc(f.help)}</small>` : "";
+    const cur = values[f.id] ?? defOf(f);
+    const bind = (el, ev = "input", get = () => el.value) => el.addEventListener(ev, () => { values[f.id] = get(); dynChanged(); });
+    switch (f.type){
+      case "long": { row.innerHTML = lbl + `<textarea class="input hr-grow" id="${id}" rows="2"></textarea>` + help; const ta = row.querySelector("textarea"); ta.value = cur; const grow = () => { ta.style.height = "auto"; ta.style.height = Math.min(320, ta.scrollHeight + 2) + "px"; }; ta.addEventListener("input", grow); setTimeout(grow); bind(ta); break; }
+      case "number": row.innerHTML = lbl + `<input class="input" id="${id}" type="number" min="0" inputmode="numeric">` + help; row.querySelector("input").value = cur; bind(row.querySelector("input")); break;
+      case "hdate": case "gdate": {
+        row.innerHTML = lbl + `<input class="input" id="${id}" type="date"><small class="hr-dhelp hr-dday"></small><small class="hr-derr" hidden>لا يمكن أن يسبق تاريخ البداية</small>` + help;
+        const inp = row.querySelector("input"), day = row.querySelector(".hr-dday"); inp.value = cur;
+        const show = () => { day.textContent = inp.value ? dateOut(f.type, inp.value) : ""; };
+        show(); inp.addEventListener("input", show); bind(inp); break; }
+      case "select": row.innerHTML = lbl + `<select class="select" id="${id}"></select>` + help; { const s = row.querySelector("select"); s.append(new Option("—", "")); (f.options || []).forEach(o => s.append(new Option(o, o))); s.value = cur; bind(s, "change"); } break;
+      case "toggle": row.innerHTML = `<label class="hr-sw"><input type="checkbox" role="switch" id="${id}"><span aria-hidden="true"></span><b>${esc(f.label)}</b></label>` + help; { const c = row.querySelector("input"); c.checked = cur === true || cur === "1" || cur === "true"; bind(c, "change", () => c.checked); } break;
+      case "assoc": {
+        row.innerHTML = lbl + `<select class="select" id="${id}"><option value="">— اختر الجمعية —</option></select>` + help;
+        const s = row.querySelector("select"); (window.Assocs ? Assocs.list() : []).forEach(a => s.append(new Option(a.name, a.name)));
+        s.value = $("hrAssoc").value.trim();
+        s.addEventListener("change", () => { if (!s.value) return; $("hrAssoc").value = s.value; fillFromAssoc(s.value); renderFields(); renderPaper(); UI.toast("جُلبت بيانات الجمعية المسجلة. التعديل هنا يخص هذا الخطاب فقط"); });
+        break; }
+      case "closing": {
+        row.innerHTML = lbl + `<select class="select" id="${id}"></select>`; const s = row.querySelector("select");
+        const own = f.def; [...(own && !CLOSINGS.includes(own) ? [own] : []), ...CLOSINGS].forEach(x => s.append(new Option(x ? x.replace(/،+$/, "") : "بدون", x)));
+        s.value = values[f.id] ?? own ?? CLOSINGS[0]; s.addEventListener("change", () => { values[f.id] = s.value; renderPaper(); ensureClosing(); }); break; }
+      case "repeat": case "table": row.append(...rowsEditor(f, lbl, help)); break;
+      default: row.innerHTML = lbl + `<input class="input" id="${id}" type="text"${f.sensitive ? ' inputmode="numeric" autocomplete="off"' : ""}>` + help; row.querySelector("input").value = cur; bind(row.querySelector("input"));
+    }
+    return row;
+  }
+  // a list of items (achievements, team members) or table rows (drivers and vehicles, custom details): add, edit, delete, reorder
+  function rowsEditor(f, lbl, help){
+    const wrap = document.createElement("div"); wrap.className = "hr-rows";
+    const head = document.createElement("div"); head.className = "hr-rows-h"; head.innerHTML = lbl + help;
+    const list = document.createElement("div"); list.className = "hr-rows-l";
+    const get = () => arr(values[f.id]).map(r => ({ ...r }));
+    const save = rows => { values[f.id] = rows; dynChanged(); };
+    const paint = () => {
+      const rows = get(); list.innerHTML = "";
+      rows.forEach((r, i) => {
+        const it = document.createElement("div"); it.className = "hr-ri";
+        it.innerHTML = `<div class="hr-ri-h"><b>${esc(f.kv ? "خانة" : f.itemLabel || f.addLabel || "عنصر").replace(/^إضافة\s*/, "")} ${i + 1}</b><span><button type="button" data-a="up" aria-label="أعلى"${i ? "" : " disabled"}>↑</button><button type="button" data-a="down" aria-label="أسفل"${i < rows.length - 1 ? "" : " disabled"}>↓</button><button type="button" data-a="del" aria-label="حذف">×</button></span></div><div class="hr-ri-g"></div>`;
+        const g = it.querySelector(".hr-ri-g");
+        (f.cols || []).forEach(c => { const l = document.createElement("label"); l.className = "hr-ri-f"; l.innerHTML = `<span>${esc(c.label)}${c.opt ? ' <i>اختياري</i>' : ""}</span><input class="input" type="text"${c.sensitive ? ' inputmode="numeric" autocomplete="off"' : ""}>`; const inp = l.querySelector("input"); inp.value = r[c.k] ?? "";
+          inp.addEventListener("input", () => { const all = get(); all[i] = { ...all[i], [c.k]: inp.value }; values[f.id] = all; dynChanged(); }); g.append(l); });
+        it.addEventListener("click", e => { const b = e.target.closest("[data-a]"); if (!b) return; const all = get(); const a = b.dataset.a;
+          if (a === "del") all.splice(i, 1); else { const j = a === "up" ? i - 1 : i + 1; if (j < 0 || j >= all.length) return; [all[i], all[j]] = [all[j], all[i]]; }
+          save(all); paint(); });
+        list.append(it);
+      });
+    };
+    const acts = document.createElement("div"); acts.className = "hr-rows-a";
+    acts.innerHTML = `<button type="button" class="btn small">+ ${esc(f.addLabel || "إضافة")}</button>${f.source ? `<button type="button" class="btn small ghost">جلب من ملف الجمعية</button>` : ""}`;
+    const [add, pull] = acts.querySelectorAll("button");
+    add.addEventListener("click", () => { const all = get(); all.push(Object.fromEntries((f.cols || []).map(c => [c.k, ""]))); save(all); paint(); const ins = list.querySelectorAll(".hr-ri:last-child input"); if (ins[0]) ins[0].focus(); });
+    if (pull) pull.addEventListener("click", () => {
+      const a = window.Assocs && (Assocs.byName ? Assocs.byName($("hrAssoc").value.trim()) : null), src = a && Array.isArray(a[f.source]) ? a[f.source].filter(rowFilled) : [];
+      if (!src.length){ UI.toast(a ? "لا توجد إنجازات مسجلة في ملف هذه الجمعية" : "اختر الجمعية أولاً", "err"); return; }
+      const have = new Set(get().map(r => JSON.stringify(r))); const all = get().concat(src.map(r => ({ ...r })).filter(r => !have.has(JSON.stringify(r)))); save(all); paint();
+    });
+    paint();
+    wrap.append(head, list, acts);
+    return [wrap];
+  }
+
+  /* ---------- the template editor: a dynamic template's contexts and fields ---------- */
+  const FTYPES = [["text", "نص قصير"], ["long", "نص طويل"], ["number", "رقم"], ["hdate", "تاريخ هجري"], ["gdate", "تاريخ ميلادي"], ["select", "قائمة منسدلة"], ["toggle", "مفتاح تبديل"], ["repeat", "قائمة عناصر متكررة"], ["table", "جدول ديناميكي"], ["assoc", "اختيار جمعية"], ["closing", "عبارة الختام"]];
+  const SOURCES = [["", "—"], ["license", "رقم الترخيص"], ["supervisor", "جهة الإشراف"], ["about", "النبذة"], ["field", "مجال العمل"], ["mission", "الرسالة"], ["awards", "الإنجازات"], ["shortName", "الاسم المختصر"], ["city", "المدينة"]];
+  let edSch = null, edCtx = null;
+  const colsText = cols => (cols || []).map(c => c.label + (c.opt ? "؟" : "")).join("، ");
+  const parseCols = (s, old) => String(s || "").split(/[،,]/).map(x => x.trim()).filter(Boolean).map((x, i) => { const opt = /[؟?]$/.test(x), label = x.replace(/[؟?]$/, "").trim(), prev = (old || []).find(c => c.label === label); return { k: prev ? prev.k : "c" + i, label, ...(opt ? { opt: true } : {}), ...(prev && prev.sensitive ? { sensitive: true } : {}) }; });
+  function schemaUI(){
+    const box = $("hrEdSchema"); if (!box) return;
+    box.hidden = !edSch; $("hrEdDyn").checked = !!edSch; if (!edSch){ box.innerHTML = ""; return; }
+    const ctxOpts = edSch.contexts.map(c => `<option value="${esc(c.id)}"${c.id === edCtx ? " selected" : ""}>${esc(c.label)}</option>`).join("");
+    box.innerHTML = `<div class="hr-sch-ctx"><b>سياقات الخطاب</b><p class="muted-text">الصياغة في المحرر أعلاه تخص السياق المختار هنا. استخدم <bdi>[[if اسم الخانة]]…[[/if]]</bdi> لنص يظهر فقط عند تعبئة الخانة.</p>
+        <div class="hr-sch-cbar"><select class="select" id="hrSchCtx">${ctxOpts}</select><input class="input" id="hrSchCtxName" value="${esc((edSch.contexts.find(c => c.id === edCtx) || {}).label || "")}" aria-label="اسم السياق"><button type="button" class="btn small" id="hrSchCtxAdd">+ سياق</button><button type="button" class="btn small ghost" id="hrSchCtxDel">حذف السياق</button></div></div>
+      <div class="hr-sch-f"><b>خانات القالب</b><div class="hr-sch-list">${edSch.fields.map((f, i) => `<details class="hr-sch-it" data-i="${i}"><summary><span>${esc(f.label)}</span><small>${esc((FTYPES.find(x => x[0] === f.type) || ["", f.type])[1])}${f.req ? " · إلزامية" : ""}</small><span class="hr-sch-mv"><button type="button" data-mv="-1"${i ? "" : " disabled"} aria-label="أعلى">↑</button><button type="button" data-mv="1"${i < edSch.fields.length - 1 ? "" : " disabled"} aria-label="أسفل">↓</button><button type="button" data-del aria-label="حذف">×</button></span></summary>
+          <div class="hr-sch-g">
+            <label>اسم الخانة<input class="input" data-k="label" value="${esc(f.label)}"></label>
+            <label>معرّف المتغير<input class="input" data-k="id" value="${esc(f.id)}" title="يُكتب في النص بين قوسين مزدوجين"></label>
+            <label>نوع الخانة<select class="select" data-k="type">${FTYPES.map(([k, l]) => `<option value="${k}"${k === f.type ? " selected" : ""}>${l}</option>`).join("")}</select></label>
+            <label>القسم<select class="select" data-k="section">${edSch.sections.map(s => `<option value="${esc(s.id)}"${s.id === f.section ? " selected" : ""}>${esc(s.label)}</option>`).join("")}</select></label>
+            <label>القيمة الافتراضية<input class="input" data-k="def" value="${esc(typeof f.def === "string" ? f.def : "")}"></label>
+            <label>النص التوضيحي<input class="input" data-k="help" value="${esc(f.help || "")}"></label>
+            <label>شرط الظهور<input class="input" data-k="cond" value="${esc(f.cond || "")}" placeholder="مثال: إدراج إنجازات الجمعية"></label>
+            <label>مصدر البيانات<select class="select" data-k="source">${SOURCES.map(([k, l]) => `<option value="${k}"${k === (f.source || "") ? " selected" : ""}>${l}</option>`).join("")}</select></label>
+            ${f.type === "select" ? `<label class="w">الخيارات (افصل بفاصلة)<input class="input" data-k="options" value="${esc((f.options || []).join("، "))}"></label>` : ""}
+            ${f.type === "repeat" || f.type === "table" ? `<label class="w">الأعمدة (افصل بفاصلة، و«؟» بعد الاختياري)<input class="input" data-k="cols" value="${esc(colsText(f.cols))}"></label>` : ""}
+            <label class="hr-sch-chk"><input type="checkbox" data-k="req"${f.req ? " checked" : ""}> إلزامية</label>
+            <div class="w hr-sch-ctxs"><span>السياقات المرتبطة (بدون اختيار: كل السياقات)</span>${edSch.contexts.map(c => `<label class="s-check"><input type="checkbox" data-ctx="${esc(c.id)}"${(f.contexts || []).includes(c.id) ? " checked" : ""}> ${esc(c.label)}</label>`).join("")}</div>
+          </div></details>`).join("")}</div>
+        <button type="button" class="btn small" id="hrSchAdd">+ خانة جديدة</button></div>`;
+  }
+  // the editor's text belongs to the context shown; keep it before switching or saving
+  function keepCtxBody(){ if (!edSch || !edCtx) return; const c = edSch.contexts.find(x => x.id === edCtx); if (c){ const ed = $("hrEdBody"); ed.querySelectorAll('font[size="7"]').forEach(x => x.removeAttribute("size")); c.body = clean(ed.innerHTML); c.html = true; } }
+  function showCtxBody(){ const c = edSch && edSch.contexts.find(x => x.id === edCtx); if (c) $("hrEdBody").innerHTML = c.html ? clean(c.body) : plainToHtml(c.body); }
+  function bindSchemaUI(){
+    const box = $("hrEdSchema"); if (!box || box._bound) return; box._bound = true;
+    $("hrEdDyn").addEventListener("change", e => {
+      if (e.target.checked){ edSch = { ctxField: DYN_CTX_FIELD, contexts: [{ id: "general", label: "عام", body: clean($("hrEdBody").innerHTML), html: true }], sections: JSON.parse(JSON.stringify(DYN_TOWHOM.sections)), fields: fieldsOf(clean($("hrEdBody").innerHTML)).map(n => ({ id: n, label: n, type: n === CLOSING ? "closing" : kind0(n) === "date" ? "hdate" : kind0(n) === "number" ? "number" : kind0(n) === "long" ? "long" : "text", section: n === CLOSING ? "closing" : "details" })) }; edCtx = "general"; }
+      else { keepCtxBody(); edSch = null; edCtx = null; }
+      schemaUI();
+    });
+    box.addEventListener("change", e => {
+      const t = e.target, it = t.closest("[data-i]");
+      if (t.id === "hrSchCtx"){ keepCtxBody(); edCtx = t.value; showCtxBody(); schemaUI(); return; }
+      if (t.id === "hrSchCtxName"){ const c = edSch.contexts.find(x => x.id === edCtx); if (c){ c.label = t.value.trim() || c.label; schemaUI(); } return; }
+      if (!it) return; const f = edSch.fields[+it.dataset.i];
+      if (t.dataset.ctx){ const s = new Set(f.contexts || []); t.checked ? s.add(t.dataset.ctx) : s.delete(t.dataset.ctx); f.contexts = [...s]; return; }
+      const k = t.dataset.k; if (!k) return;
+      if (k === "req") f.req = t.checked;
+      else if (k === "options") f.options = t.value.split(/[،,]/).map(x => x.trim()).filter(Boolean);
+      else if (k === "cols") f.cols = parseCols(t.value, f.cols);
+      else if (k === "id"){ const nv = t.value.trim(); if (nv && !edSch.fields.some(x => x !== f && x.id === nv)) f.id = nv; else t.value = f.id; }
+      else { if (t.value === "" && k !== "label") delete f[k]; else f[k] = t.value; if (k === "type"){ if ((f.type === "repeat" || f.type === "table") && !f.cols) f.cols = [{ k: "c0", label: "البيان" }, { k: "c1", label: "التفاصيل" }]; const open = it.open; schemaUI(); const again = box.querySelector(`[data-i="${it.dataset.i}"]`); if (again) again.open = open; } }
+    });
+    box.addEventListener("click", e => {
+      const b = e.target.closest("button"); if (!b) return;
+      if (b.id === "hrSchAdd"){ let n = 1; while (edSch.fields.some(f => f.id === "خانة " + n)) n++; edSch.fields.push({ id: "خانة " + n, label: "خانة " + n, type: "text", section: "details", contexts: edCtx ? [edCtx] : [] }); schemaUI(); const last = box.querySelector(".hr-sch-it:last-of-type"); if (last) last.open = true; return; }
+      if (b.id === "hrSchCtxAdd"){ keepCtxBody(); const id = "c" + Date.now().toString(36); edSch.contexts.push({ id, label: "سياق جديد", body: "", html: true }); edCtx = id; showCtxBody(); schemaUI(); return; }
+      if (b.id === "hrSchCtxDel"){ if (edSch.contexts.length < 2){ UI.toast("يبقى سياق واحد على الأقل", "err"); return; } edSch.contexts = edSch.contexts.filter(c => c.id !== edCtx); edSch.fields.forEach(f => { if (f.contexts) f.contexts = f.contexts.filter(x => x !== edCtx); }); edCtx = edSch.contexts[0].id; showCtxBody(); schemaUI(); return; }
+      const it = b.closest("[data-i]"); if (!it) return; e.preventDefault(); const i = +it.dataset.i;
+      if (b.dataset.del !== undefined){ edSch.fields.splice(i, 1); schemaUI(); return; }
+      if (b.dataset.mv){ const j = i + +b.dataset.mv; if (j < 0 || j >= edSch.fields.length) return; [edSch.fields[i], edSch.fields[j]] = [edSch.fields[j], edSch.fields[i]]; schemaUI(); }
+    });
+  }
+
   function fillTplSelect(){
     const sel = $("hrTpl"); const keep = sel.value; sel.innerHTML = "";
     CATS.forEach(c => {
@@ -847,9 +1219,11 @@ ${HELLO}
   $("pvPdf").addEventListener("click", () => { if (pv) savePdf(pv.L, pv.head, pv.parts); });
   // a template shown with its default values and today's date
   function previewTemplate(t){
-    const head = curHead();
+    const head = curHead(), prevSch = SCH; SCH = schOf(t);
+    if (SCH){ const c = SCH.contexts[0]; t = { ...t, body: c.body, html: !!c.html }; }
     const L = { title: t.title, body: t.body, html: !!t.html, date: ymd(new Date()), assoc: $("hrAssoc").value.trim(), fields: defaultsOf(t.body), signName: $("hrSignName").value.trim(), signRole: $("hrSignRole").value.trim() };
     preview(L, head, { title: esc(t.title), body: genBody(t.body, vals(L), !!t.html), sign: genSign(L, {}), ...headParts(head) }, { title: `قالب: ${t.title}`, print: false, pdf: false });
+    refreshConds($("pvPaper"), vals(L)); SCH = prevSch;
   }
   function previewHead(h){
     const L = { assoc: "جمعية البر الخيرية", date: ymd(new Date()), ref: "001/1448", signRole: "المدير التنفيذي", signName: "", fields: { "الجهة الموجه لها": "الجهة الموجه لها الخطاب" } };
@@ -873,6 +1247,7 @@ ${HELLO}
     }
     if (!canIssue){ UI.alert("صلاحيتك رفع الخطاب للاعتماد. استخدم «رفع للاعتماد»."); return; }
     const t = curTpl(); if (!t){ msg("اختر نوع الخطاب", "err"); return; }
+    if (schOf(t) && !(await dynOk())) return;
     const L = draft();
     if (!L.assoc && !curHead()){ msg("اكتب اسم الجمعية أو اختر كليشة", "err"); $("hrAssoc").focus(); return; }
     const btn = $("hrSave"); btn.disabled = true; msg("جارٍ الحفظ…");
@@ -943,6 +1318,7 @@ ${HELLO}
       const head = curHead(), paper = $("hrPaper");
       paper.setAttribute("style", paperStyle(head));
       paper.innerHTML = paperInner(draft(), head, { ...l.parts, title: clean(l.parts.title), body: clean(l.parts.body), sign: clean(l.parts.sign), hdr: clean(l.parts.hdr), ftr: clean(l.parts.ftr), sealPos: null, sealSize: null }, P.editText, P.seal);
+      refreshConds(paper, vals(draft()));
       setManual(true); fit(); placeSeal(paper);
     } else { setManual(false); renderPaper(true); }
     msg(""); window.scrollTo(0, 0);
@@ -1009,7 +1385,7 @@ ${HELLO}
     enableSubmit(v){ submitOn = !!v; setEditing(editingLetter); },
     templates: () => templates.filter(t => !String(t.id).startsWith("local") && !String(t.id).startsWith("letter-")),
   };
-  $("hrSubmit").addEventListener("click", () => { if (window.Requests && db) window.Requests.submit(window.HRLetters.snapshot()); else UI.alert("سجّل الدخول لرفع الطلب"); });
+  $("hrSubmit").addEventListener("click", async () => { if (schOf(curTpl()) && !(await dynOk())) return; if (window.Requests && db) window.Requests.submit(window.HRLetters.snapshot()); else UI.alert("سجّل الدخول لرفع الطلب"); });
 
   /* ---------- log ---------- */
   const picked = new Set();
@@ -1136,7 +1512,7 @@ ${HELLO}
       const li = document.createElement("li");
       li.innerHTML = `<span class="f-meta"><span class="f-name"></span><span class="f-file"></span></span><button class="btn small ghost hr-pvt" type="button">معاينة</button> <button class="btn small" type="button">تعديل</button> <button class="btn small ghost" type="button">حذف</button>`;
       li.querySelector(".f-name").textContent = t.title;
-      li.querySelector(".f-file").textContent = `${t.category} · ${fieldsOf(t.body).length} خانة`;
+      li.querySelector(".f-file").textContent = schOf(t) ? `${t.category} · قالب ديناميكي · ${t.schema.contexts.length} سياقات · ${t.schema.fields.length} خانة` : `${t.category} · ${fieldsOf(t.body).length} خانة`;
       const [pvb, eb, dbn] = li.querySelectorAll("button");
       pvb.addEventListener("click", () => previewTemplate(t));
       eb.addEventListener("click", () => openEditor(t));
@@ -1149,6 +1525,9 @@ ${HELLO}
     editing = t || null;
     $("hrEdTitle").value = t ? t.title : ""; $("hrEdCat").value = t && CATS.includes(t.category) ? t.category : "أخرى";
     $("hrEdBody").innerHTML = t ? (t.html ? clean(t.body) : plainToHtml(t.body)) : "<p><br></p>";
+    edSch = t && schOf(t) ? JSON.parse(JSON.stringify(t.schema)) : null; edCtx = edSch ? edSch.contexts[0].id : null;
+    if (edSch) showCtxBody();
+    bindSchemaUI(); schemaUI();
     fillFieldMenu();
     $("hrEditor").hidden = false; $("hrEdHead").textContent = t ? "تعديل القالب" : "قالب جديد";
     $("hrEdTitle").focus();
@@ -1157,7 +1536,10 @@ ${HELLO}
     e.preventDefault();
     const ed = $("hrEdBody");
     ed.querySelectorAll('font[size="7"]').forEach(f => f.removeAttribute("size"));
+    keepCtxBody();
     const data = { title: $("hrEdTitle").value.trim(), category: $("hrEdCat").value, body: clean(ed.innerHTML), html: true, updatedAt: new Date().toISOString() };
+    if (edSch){ data.schema = JSON.parse(JSON.stringify(edSch)); const c0 = edSch.contexts[0]; data.body = c0.html ? c0.body : plainToHtml(c0.body); }
+    else if (editing && editing.schema) data.schema = null;
     if (!data.title){ UI.toast("اكتب عنوان الخطاب", "err"); return; }
     if (!ed.textContent.trim()){ UI.toast("اكتب نص الخطاب", "err"); return; }
     try {
@@ -1174,7 +1556,7 @@ ${HELLO}
       const m = await ref.get(); const v = m.exists ? m.data().v || 1 : 1;
       if (v >= TPL_VERSION) return;
       const batch = db.batch(); const titles = new Set(templates.map(t => t.title));
-      DEFAULT_TEMPLATES.filter(t => (t.since || 1) > v && !titles.has(t.title)).forEach(t => { const { since, v4, ...rest } = t; batch.set(db.collection("hrTemplates").doc(), { ...rest, builtin: true, updatedAt: new Date().toISOString() }); });
+      DEFAULT_TEMPLATES.filter(t => (t.since || 1) > v && !titles.has(t.title)).forEach(t => { const { since, v4, ...rest } = withSchema(t); batch.set(db.collection("hrTemplates").doc(), { ...rest, builtin: true, updatedAt: new Date().toISOString() }); });
       const OLD = /إلى:\s*\{\{\s*الجهة الموجه لها\s*\}\}[ \t]*(المحترمين)?/g;
       const CL = /^[ \t]*وتقبلوا وافر التحية والتقدير[،,]*[ \t]*$/m;
       templates.forEach(t => {
@@ -1182,6 +1564,12 @@ ${HELLO}
         if (v < 3) b = b.replace(CL, THANKS);
         if (v < 4 && t.builtin && t.title === "طلب دعم عيني"){ const d = DEFAULT_TEMPLATES.find(x => x.v4); if (d) b = d.body; }
         if (b !== t.body) batch.update(db.collection("hrTemplates").doc(t.id), { body: b });
+        // «إلى من يهمه الأمر» becomes a dynamic template; an edited wording stays as its «إفادة عامة» context
+        if (v < 5 && t.title === "إلى من يهمه الأمر" && !t.schema){
+          const sch = JSON.parse(JSON.stringify(DYN_TOWHOM)), flat = s => unmark(String(s || "")).replace(/\s+/g, "");
+          if (flat(b) !== flat(TOWHOM_GENERAL_OLD)){ sch.contexts[0].body = b; sch.contexts[0].html = !!t.html; }
+          batch.update(db.collection("hrTemplates").doc(t.id), { schema: sch });
+        }
       });
       batch.set(ref, { v: TPL_VERSION });
       await batch.commit();
@@ -1278,6 +1666,7 @@ ${HELLO}
   });
   $("hrHead").addEventListener("change", () => { try { localStorage.setItem(HEAD_KEY, $("hrHead").value); } catch {} saveShared({ defaultHead: $("hrHead").value }); renderPaper("head"); });
   ["hrAssoc", "hrDate"].forEach(id => $(id).addEventListener("input", () => renderPaper()));
+  $("hrAssoc").addEventListener("change", () => { SCH = schOf(curTpl()); if (SCH && fillFromAssoc($("hrAssoc").value.trim())){ renderFields(); renderPaper(); } });
   ["hrSignName", "hrSignRole"].forEach(id => $(id).addEventListener("input", () => {
     sign = { name: $("hrSignName").value, role: $("hrSignRole").value };
     try { localStorage.setItem(SIGN_KEY, JSON.stringify(sign)); } catch {}
@@ -1395,7 +1784,7 @@ ${HELLO}
       if (!list.length && !seeding){ // first use: add the standard letters
         seeding = true;
         const batch = db.batch();
-        DEFAULT_TEMPLATES.forEach(t => { const { since, v4, ...rest } = t; batch.set(db.collection("hrTemplates").doc(), { ...rest, builtin: true, updatedAt: new Date().toISOString() }); });
+        DEFAULT_TEMPLATES.forEach(t => { const { since, v4, ...rest } = withSchema(t); batch.set(db.collection("hrTemplates").doc(), { ...rest, builtin: true, updatedAt: new Date().toISOString() }); });
         batch.set(db.collection("hrMeta").doc("templates"), { v: TPL_VERSION });
         await batch.commit().catch(console.error);
         return;
@@ -1425,7 +1814,7 @@ ${HELLO}
     }, () => {});
   }
   // before sign-in the standard letters still preview, they just can't be saved
-  templates = DEFAULT_TEMPLATES.map((t, i) => ({ id: "local" + i, ...t }));
+  templates = DEFAULT_TEMPLATES.map((t, i) => ({ id: "local" + i, ...withSchema(t) }));
   fontList(); fillTplSelect(); renderTpls(); renderLog(); renderHeads(); fillHeadSelect(); renderSealForm();
   if (window.appDb && window.appUser) connect({ db: window.appDb, user: window.appUser });
   window.addEventListener("app:db", e => connect(e.detail));
