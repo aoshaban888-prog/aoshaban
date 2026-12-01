@@ -2626,3 +2626,5 @@ circle.an-arc{cursor:pointer;outline:none;transition:stroke-width .15s}circle.an
 .hr-sch-g .hr-sch-chk{flex-direction:row;align-items:center;gap:6px;font-size:13px}
 .hr-sch-ctxs{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:12.5px}.hr-sch-ctxs>span{flex-basis:100%;color:var(--muted)}
 @media (max-width:640px){.hr-sch-g{grid-template-columns:minmax(0,1fr)}}
+@keyframes asAuto{0%{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 35%,transparent)}100%{box-shadow:0 0 0 0 transparent}}
+.as-auto{animation:asAuto 1.2s ease}

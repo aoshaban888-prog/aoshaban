@@ -129,7 +129,18 @@
     $("asRO").hidden = canWrite;
   }
   function setPath(p, v){ const ks = p.split("."); if (ks.length === 1){ cur[p] = v; return; } const arr = cur[ks[0]] || (cur[ks[0]] = []); (arr[+ks[1]] ||= {})[ks[2]] = v; }
-  $("asForm").addEventListener("input", e => { const p = e.target.dataset.p; if (!p) return; setPath(p, e.target.value); if (p === "name") $("asTitle").textContent = e.target.value.trim() || "جمعية جديدة"; mark(); });
+  /* the bank follows the Saudi IBAN: SA + 2 check digits + the bank code (2 digits) + the account.
+     It is written only when the bank box is empty or still holds a name filled in this way. */
+  const SA_BANKS = { "05": "مصرف الإنماء", "10": "البنك الأهلي السعودي", "15": "بنك البلاد", "20": "بنك الرياض", "30": "البنك العربي الوطني", "40": "البنك الأهلي السعودي (سامبا سابقاً)", "45": "البنك السعودي الأول (ساب)", "50": "البنك السعودي الأول (الأول سابقاً)", "55": "البنك السعودي الفرنسي", "60": "بنك الجزيرة", "65": "البنك السعودي للاستثمار", "80": "مصرف الراجحي" };
+  const KNOWN_BANKS = new Set(Object.values(SA_BANKS));
+  function bankFromIban(inp){
+    const iban = String(inp.value || "").replace(/\s+/g, "").toUpperCase();
+    const bankBox = $("asForm").querySelector(`[data-p="bank"]`); if (!bankBox) return;
+    const name = /^SA\d{4}/.test(iban) ? SA_BANKS[iban.slice(4, 6)] : null;
+    const cur = bankBox.value.trim();
+    if (name && (!cur || KNOWN_BANKS.has(cur) || cur === bankBox.dataset.auto) && cur !== name){ bankBox.value = name; bankBox.dataset.auto = name; setPath("bank", name); bankBox.classList.remove("as-auto"); void bankBox.offsetWidth; bankBox.classList.add("as-auto"); }
+  }
+  $("asForm").addEventListener("input", e => { const p = e.target.dataset.p; if (!p) return; setPath(p, e.target.value); if (p === "name") $("asTitle").textContent = e.target.value.trim() || "جمعية جديدة"; if (p === "iban") bankFromIban(e.target); mark(); });
   $("asForm").addEventListener("change", e => {
     if (e.target.tagName === "SELECT" && e.target.dataset.p){ setPath(e.target.dataset.p, e.target.value); mark(); }
     if (e.target.id === "asLogoFile") pickLogo(e.target.files[0]);
