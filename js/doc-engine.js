@@ -76,7 +76,8 @@
       if (!holder.children.length){ moved.forEach(r => holder.append(r)); el.remove(); return { whole: el }; }
       if (!moved.length) return { done: true };
       const rest = el.cloneNode(false); rest.classList.add("nd-cont");
-      if (isTable){ if (el.tHead) rest.append(el.tHead.cloneNode(true)); const tb = document.createElement("tbody"); moved.forEach(r => tb.append(r)); rest.append(tb); }
+      // the continued table keeps its column widths (colgroup) and repeats its header
+      if (isTable){ el.querySelectorAll(":scope > colgroup").forEach(cg => rest.append(cg.cloneNode(true))); if (el.tHead) rest.append(el.tHead.cloneNode(true)); const tb = document.createElement("tbody"); moved.forEach(r => tb.append(r)); rest.append(tb); }
       else { rest.setAttribute("start", String((+el.getAttribute("start") || 1) + el.children.length)); moved.forEach(r => rest.append(r)); }
       return { rest };
     };
@@ -154,7 +155,9 @@
   const headFailed = bad => bad.some(i => i.classList.contains("nd-bg"));
   const HEAD_ERR = "تعذّر تحميل صورة الكليشة، فلم يُطبع المحضر حتى لا يخرج ناقصاً. تحقق من الاتصال أو من ملف الكليشة.";
 
-  async function print(res){
+  const pagesOk = async (res, d) => !(d && d.maxPages && res.pages.length > d.maxPages) || UI.confirm(`${T("يمتد المستند إلى")} ${res.pages.length} ${T("صفحات، والنموذج المعتمد")} ${d.maxPages}. ${T("هل توافق على امتداده إلى صفحة إضافية؟ لم يُحذف أو يُقص شيء.")}`, { ok: T("متابعة") });
+  async function print(res, d){
+    if (!(await pagesOk(res, d))) return false;
     const area = document.getElementById("hrPrintArea"); if (!area) return false;
     area.innerHTML = ""; res.pages.forEach(p => area.append(p.cloneNode(true)));
     document.body.classList.add("printing-hr", "printing-nd");
@@ -165,7 +168,8 @@
     setTimeout(() => window.print(), 60);
     return true;
   }
-  async function pdf(res, name){
+  async function pdf(res, name, d){
+    if (!(await pagesOk(res, d))) return false;
     UI.toast(T("جارٍ تجهيز ملف PDF…"));
     try {
       if (!(window.HRLetters && HRLetters.loadPdfLibs)) throw new Error("lib_load");
@@ -251,8 +255,8 @@
     if (b.dataset.pg){ const s = V.el.querySelectorAll(".ndv-sheet")[V.page + +b.dataset.pg]; if (s) V.el.querySelector(".ndv-stage").scrollTo({ top: s.offsetTop - 16, behavior: "smooth" }); return; }
     const a = b.dataset.a;
     if (a === "close" || a === "back"){ close(); return; }
-    if (a === "print" && V.res) print(V.res);
-    if (a === "pdf" && V.res) pdf(V.res, V.o.name);
+    if (a === "print" && V.res) print(V.res, V.doc);
+    if (a === "pdf" && V.res) pdf(V.res, V.o.name, V.doc);
     if (a === "save" && V.o.onSave){ b.disabled = true; const ok = await V.o.onSave(); b.disabled = false; if (ok) await refresh(); }
   }
   document.addEventListener("keydown", e => { if (V && e.key === "Escape" && !document.fullscreenElement){ e.preventDefault(); e.stopPropagation(); close(); } }, true);
@@ -260,8 +264,8 @@
   document.addEventListener("fullscreenchange", () => { if (V) setTimeout(zoom, 60); });
 
   // print or save straight from the form: the same pages as the preview
-  async function printDoc(d){ const r = await render(d); const ok = await print(r); setTimeout(() => r.host.remove(), 1500); return ok; }
-  async function pdfDoc(d, name){ const r = await render(d); const ok = await pdf(r, name); r.host.remove(); return ok; }
+  async function printDoc(d){ const r = await render(d); const ok = await print(r, d); setTimeout(() => r.host.remove(), 1500); return ok; }
+  async function pdfDoc(d, name){ const r = await render(d); const ok = await pdf(r, name, d); r.host.remove(); return ok; }
 
   window.NasaqDoc = { headsFor, defaultHead, headById, noHeadReason, render, preview, refresh, close, print: printDoc, pdf: pdfDoc, isOpen: () => !!V };
 })();

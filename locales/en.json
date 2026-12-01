@@ -1076,7 +1076,7 @@
     "البيانات الأساسية للاجتماع": "Meeting details",
     "جدول الأعمال": "Agenda",
     "المحضر والمناقشات": "Minutes and discussion",
-    "القرارات والتوصيات": "Decisions and recommendations",
+    "القرارات والتوصيات": "Decisions and Recommendations",
     "الاعتماد والمرفقات": "Approval and attachments",
     "بند في كل سطر": "One item per line",
     "أعضاء مجلس الإدارة": "Board members",
@@ -1269,6 +1269,23 @@
     "وقت الانتهاء يجب أن يكون بعد وقت البداية": "The end time must be after the start time",
     "لم يُحدَّد وقت انتهاء الاجتماع.": "The meeting end time is not set.",
     "وقت انتهاء الاجتماع يساوي وقت البداية أو يسبقه؛ راجعه.": "The meeting end time is the same as or before the start time; check it.",
-    "المحور (من جدول الأعمال)": "Topic (from the agenda)"
+    "المحور (من جدول الأعمال)": "Topic (from the agenda)",
+    "متابعة تنفيذ القرارات": "Decision follow-up",
+    "عنوان البند": "Item title",
+    "إضافة بند جديد": "Add a new item",
+    "نقل البند للأعلى": "Move item up",
+    "نقل البند للأسفل": "Move item down",
+    "حذف البند": "Delete item",
+    "بند بلا عنوان": "Untitled item",
+    "القرارات والتوصيات الخاصة بهذا البند": "Decisions and recommendations for this item",
+    "القرارات والتوصيات للبند": "Decisions and recommendations for item",
+    "أضف بنود جدول الأعمال أولاً؛ تظهر هنا خانة لقرارات كل بند.": "Add the agenda items first; a box for each item’s decisions appears here.",
+    "للبند": "Item",
+    "قرارات وتوصيات مسجلة، وستُحذف معه. متابعة؟": "has recorded decisions and recommendations, which will be deleted with it. Continue?",
+    "بيانات محفوظة سابقاً تحتاج مراجعتك": "Previously saved data that needs your review",
+    "تمت المراجعة، إخفاء النص": "Reviewed, hide the text",
+    "إضافة النص إلى قرارات البند ١": "Add the text to item 1’s decisions",
+    "يمتد المستند إلى": "The document runs to",
+    "هل توافق على امتداده إلى صفحة إضافية؟ لم يُحذف أو يُقص شيء.": "Do you agree to extend it to an extra page? Nothing was removed or cut."
   }
 }

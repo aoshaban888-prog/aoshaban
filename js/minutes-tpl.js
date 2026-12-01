@@ -23,7 +23,7 @@
 <p class="mt-l">ففي اليوم الموضح أعلاه عُقِدَ الاجتماع لمجلس الإدارة لجمعية ( {{اسم_الجمعية}} ) وذلك في مقر جمعية ( {{مقر_الجمعية}} )، وقد بدأ الاجتماع في الساعة {{وقت_البداية}} وانتهى في الساعة {{وقت_النهاية}} وحضره الأعضاء الآتية أسماؤهم:</p>
 <table class="mt-t mt-mem"><colgroup><col class="c-n"><col class="c-name"><col class="c-role"></colgroup><thead><tr><th>م</th><th>الاسم</th><th>المنصب</th></tr></thead><tbody><tr data-each="الحاضرون" data-min="5" data-blank="رئيس مجلس الإدارة|نائب رئيس مجلس الإدارة|عضو مجلس إدارة|عضو مجلس إدارة|عضو مجلس إدارة"><td>{{م}}</td><td>{{الاسم}}</td><td>{{المنصب}}</td></tr></tbody></table>
 <p class="mt-bul"><span class="mt-dot" aria-hidden="true">•</span>وناقش الأعضاء الحاضرون البنود التالية:</p>
-<table class="mt-t mt-dec"><colgroup><col class="c-n"><col class="c-topic"><col class="c-dec"></colgroup><thead><tr><th>م</th><th>المحور</th><th>القرارات والتوصيات</th></tr></thead><tbody><tr data-each="القرارات" data-min="7" data-blank="7"><td>{{م}}</td><td>{{المحور}}</td><td>{{القرار}}</td></tr></tbody></table>
+<table class="mt-t mt-dec"><colgroup><col class="c-n"><col class="c-topic"><col class="c-dec"></colgroup><thead><tr><th>م</th><th>المحور</th><th>القرارات والتوصيات</th></tr></thead><tbody><tr data-each="القرارات"><td>{{م}}</td><td>{{المحور}}</td><td>{{القرار}}</td></tr></tbody></table>
 <div class="nd-break"></div>
 <p class="mt-bul"><span class="mt-dot" aria-hidden="true">•</span>وقد أقرت التوصيات السابقة في محضر الاجتماع أعلاه من قبل أعضاء مجلس الإدارة وهم:</p>
 <table class="mt-t mt-sig" style="--sigh:{{ارتفاع_صف_التوقيع}}"><colgroup><col class="c-n"><col class="c-name"><col class="c-role"><col class="c-sign"></colgroup><thead><tr><th>م</th><th>الاسم</th><th>المنصب</th><th>التوقيع</th></tr></thead><tbody><tr data-each="الحاضرون" data-min="5" data-blank="رئيس مجلس الإدارة|نائب رئيس مجلس الإدارة|عضو مجلس الإدارة|عضو مجلس الإدارة|عضو مجلس الإدارة"><td>{{م}}</td><td>{{الاسم}}</td><td>{{المنصب}}</td><td></td></tr></tbody></table>`;
@@ -50,7 +50,7 @@
 .T .mt-sig td img{max-width:100%;max-height:calc(var(--sigh,25mm) - 4mm);object-fit:contain;display:block;margin:auto}`;
   const GENERIC = type => ({ body: `<div data-generic></div>`, css: "", digits: "latn", source: `المخرج القياسي الحالي لـ«${type}»، إلى حين اعتماد نموذج رسمي لهذا النوع` });
   const BUILTIN = {
-    board: { id: "board", name: "محضر اجتماع مجلس الإدارة (النموذج الرسمي)", types: ["اجتماع مجلس الإدارة"], body: BOARD_BODY, css: BOARD_CSS, digits: "arab", source: "نموذج محضر مجلس إدارة مفرغ", pages: 2, builtinVer: 3 },
+    board: { id: "board", name: "محضر اجتماع مجلس الإدارة (النموذج الرسمي)", types: ["اجتماع مجلس الإدارة"], body: BOARD_BODY, css: BOARD_CSS, digits: "arab", source: "نموذج محضر مجلس إدارة مفرغ", pages: 2, builtinVer: 4 },
     ga: { id: "ga", name: "محضر الجمعية العمومية العادية", types: ["جمعية عمومية عادية"], ...GENERIC("جمعية عمومية عادية") },
     gax: { id: "gax", name: "محضر الجمعية العمومية غير العادية", types: ["جمعية عمومية غير عادية"], ...GENERIC("جمعية عمومية غير عادية") },
     committee: { id: "committee", name: "محضر اجتماع لجنة", types: ["اجتماع لجنة"], ...GENERIC("اجتماع لجنة") },

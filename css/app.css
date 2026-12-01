@@ -3069,3 +3069,15 @@ body.ndv-open{overflow:hidden}
 .mtp-code{font-family:var(--font-mono);font-size:12.5px;line-height:1.6;direction:ltr;text-align:left;white-space:pre}
 .mtp-help{border:1px dashed var(--line);border-radius:10px;padding:8px 12px}.mtp-help summary{cursor:pointer;font-size:13px}.mtp-fields{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0;font-size:12px;align-items:center}
 .mtp-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}.mtp-acts .spacer{flex:1}
+/* agenda items and their decisions (js/agenda-items.js) */
+.ai-list{display:flex;flex-direction:column;gap:6px}
+.ai-row{display:grid;grid-template-columns:30px minmax(0,1fr) auto;align-items:start;gap:8px}
+.ai-n{width:28px;height:28px;margin-top:5px;border-radius:8px;display:grid;place-items:center;font-size:13px;font-weight:700;color:var(--bi-p);background:color-mix(in srgb,var(--bi-p) 11%,var(--surface));font-variant-numeric:tabular-nums}
+.ai-title,.ai-dtext{resize:vertical;min-height:38px;line-height:1.6;overflow:hidden}
+.ai-mv{display:inline-flex;gap:2px;margin-top:4px}.ai-mv button{width:30px;height:30px;border:0;border-radius:7px;background:none;color:var(--muted);cursor:pointer}.ai-mv button:hover:not(:disabled){background:var(--line-soft);color:var(--ink)}.ai-mv button:disabled{opacity:.3}
+.ai-decs{display:flex;flex-direction:column;gap:10px}
+.ai-dec{padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.ai-dh{display:flex;align-items:flex-start;gap:8px;margin-bottom:6px}.ai-dh .ai-n{margin-top:0}.ai-dt{flex:1;min-width:0;font-size:14px;line-height:1.6;white-space:pre-line;padding-top:3px}.ai-dt i{font-weight:400;color:var(--muted)}
+.ai-legacy{margin-top:12px;padding:12px;border:1px dashed color-mix(in srgb,#ea580c 45%,var(--line));border-radius:12px;background:color-mix(in srgb,#ea580c 6%,transparent);font-size:13px}
+.ai-legacy-t{max-height:240px;overflow:auto;white-space:pre-line;padding:8px 10px;margin:6px 0;border-radius:8px;background:var(--surface);border:1px solid var(--line-soft)}
+.ai-legacy-a{display:flex;flex-wrap:wrap;gap:8px}.ai-legacy ul{margin:4px 0 0;padding-inline-start:18px}
