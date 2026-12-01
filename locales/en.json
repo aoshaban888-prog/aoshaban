@@ -1286,6 +1286,7 @@
     "تمت المراجعة، إخفاء النص": "Reviewed, hide the text",
     "إضافة النص إلى قرارات البند ١": "Add the text to item 1’s decisions",
     "يمتد المستند إلى": "The document runs to",
-    "هل توافق على امتداده إلى صفحة إضافية؟ لم يُحذف أو يُقص شيء.": "Do you agree to extend it to an extra page? Nothing was removed or cut."
+    "هل توافق على امتداده إلى صفحة إضافية؟ لم يُحذف أو يُقص شيء.": "Do you agree to extend it to an extra page? Nothing was removed or cut.",
+    "(تابع)": "(cont.)"
   }
 }

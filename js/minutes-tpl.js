@@ -26,14 +26,16 @@
 <table class="mt-t mt-dec"><colgroup><col class="c-n"><col class="c-topic"><col class="c-dec"></colgroup><thead><tr><th>م</th><th>المحور</th><th>القرارات والتوصيات</th></tr></thead><tbody><tr data-each="القرارات"><td>{{م}}</td><td>{{المحور}}</td><td>{{القرار}}</td></tr></tbody></table>
 <div class="nd-break"></div>
 <p class="mt-bul"><span class="mt-dot" aria-hidden="true">•</span>وقد أقرت التوصيات السابقة في محضر الاجتماع أعلاه من قبل أعضاء مجلس الإدارة وهم:</p>
-<table class="mt-t mt-sig" style="--sigh:{{ارتفاع_صف_التوقيع}}"><colgroup><col class="c-n"><col class="c-name"><col class="c-role"><col class="c-sign"></colgroup><thead><tr><th>م</th><th>الاسم</th><th>المنصب</th><th>التوقيع</th></tr></thead><tbody><tr data-each="الحاضرون" data-min="5" data-blank="رئيس مجلس الإدارة|نائب رئيس مجلس الإدارة|عضو مجلس الإدارة|عضو مجلس الإدارة|عضو مجلس الإدارة"><td>{{م}}</td><td>{{الاسم}}</td><td>{{المنصب}}</td><td></td></tr></tbody></table>`;
+<table class="mt-t mt-sig" data-rows="whole" style="--sigh:{{ارتفاع_صف_التوقيع}}"><colgroup><col class="c-n"><col class="c-name"><col class="c-role"><col class="c-sign"></colgroup><thead><tr><th>م</th><th>الاسم</th><th>المنصب</th><th>التوقيع</th></tr></thead><tbody><tr data-each="الحاضرون" data-min="5" data-blank="رئيس مجلس الإدارة|نائب رئيس مجلس الإدارة|عضو مجلس الإدارة|عضو مجلس الإدارة|عضو مجلس الإدارة"><td>{{م}}</td><td>{{الاسم}}</td><td>{{المنصب}}</td><td></td></tr></tbody></table>`;
   const BOARD_CSS = `.T{font-size:11pt;line-height:1.7}
 .T .mt-daterow{display:flex;justify-content:space-between;gap:6mm;margin:0 0 9mm;padding:0 12mm;font-weight:700}
 .T .mt-daterow span{min-width:40mm}
 .T .mt-daterow i{font-style:normal;font-weight:400}
 .T .mt-title{margin:0 0 10mm;font-size:12pt;font-weight:700;text-align:center;line-height:1.5}
 .T .mt-l{margin:0;font-weight:700;text-align:justify}
-.T .mt-bul{margin:7mm 0 6mm;padding-inline-start:4mm;font-weight:700;text-align:right}
+.T .mt-bul{margin:7mm 0 4mm;padding-inline-start:4mm;font-weight:700;text-align:right}
+.T .mt-bul + .mt-t{margin-top:4mm}
+.T .mt-t tr.nd-rowcont td{border-top-style:dashed}
 .T .mt-dot{display:inline-block;margin-inline-end:3.5mm;font-weight:700}
 .T .mt-t{width:90%;margin:6mm auto 7mm;font-size:10.5pt;line-height:1.5;border-collapse:collapse;table-layout:fixed}
 .T .mt-t th,.T .mt-t td{border:.6pt solid #bfbfbf;padding:3px 6px;text-align:center;vertical-align:middle;font-weight:700;overflow-wrap:anywhere;white-space:pre-line}
@@ -50,7 +52,7 @@
 .T .mt-sig td img{max-width:100%;max-height:calc(var(--sigh,25mm) - 4mm);object-fit:contain;display:block;margin:auto}`;
   const GENERIC = type => ({ body: `<div data-generic></div>`, css: "", digits: "latn", source: `المخرج القياسي الحالي لـ«${type}»، إلى حين اعتماد نموذج رسمي لهذا النوع` });
   const BUILTIN = {
-    board: { id: "board", name: "محضر اجتماع مجلس الإدارة (النموذج الرسمي)", types: ["اجتماع مجلس الإدارة"], body: BOARD_BODY, css: BOARD_CSS, digits: "arab", source: "نموذج محضر مجلس إدارة مفرغ", pages: 2, builtinVer: 4 },
+    board: { id: "board", name: "محضر اجتماع مجلس الإدارة (النموذج الرسمي)", types: ["اجتماع مجلس الإدارة"], body: BOARD_BODY, css: BOARD_CSS, digits: "arab", source: "نموذج محضر مجلس إدارة مفرغ", pages: 2, builtinVer: 5 },
     ga: { id: "ga", name: "محضر الجمعية العمومية العادية", types: ["جمعية عمومية عادية"], ...GENERIC("جمعية عمومية عادية") },
     gax: { id: "gax", name: "محضر الجمعية العمومية غير العادية", types: ["جمعية عمومية غير عادية"], ...GENERIC("جمعية عمومية غير عادية") },
     committee: { id: "committee", name: "محضر اجتماع لجنة", types: ["اجتماع لجنة"], ...GENERIC("اجتماع لجنة") },

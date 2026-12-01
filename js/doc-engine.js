@@ -69,10 +69,32 @@
     const src = document.createElement("div"); src.innerHTML = (o.head ? "" : o.plainHead || "") + (o.html || "");
     const queue = [...src.children];
     // rows (or list items) that fit stay; the rest go on, under a repeated header
+    // a table row too tall for the space left: its longest cell (plain text) breaks between words, at least two lines stay on
+    // this page, and a «(تابع)» row carries the rest (the same entry, not a new one: no number, no repeated topic).
+    // Tables marked data-rows="whole" (signatures) never break a row.
+    const splitRow = (table, tr) => {
+      if (table.dataset.rows === "whole") return null;
+      const cells = [...tr.children]; let ci = -1, most = 0;
+      cells.forEach((c, i) => { const n = c.children.length ? 0 : c.textContent.length; if (n > most){ most = n; ci = i; } });
+      if (ci < 0 || most < 40) return null;
+      const cell = cells[ci], full = cell.textContent, toks = full.split(/(\s+)/), lh = parseFloat(getComputedStyle(cell).lineHeight) || 20;
+      const textH = () => { const r = document.createRange(); r.selectNodeContents(cell); return r.getBoundingClientRect().height; };
+      let lo = 1, hi = toks.length - 1, k = 0;
+      while (lo <= hi){ const mid = (lo + hi) >> 1; cell.textContent = toks.slice(0, mid).join("").replace(/\s+$/, ""); if (fits()){ k = mid; lo = mid + 1; } else hi = mid - 1; }
+      cell.textContent = toks.slice(0, k).join("").replace(/\s+$/, "");
+      const rest = toks.slice(k).join("").replace(/^\s+/, "");
+      if (!k || !rest || textH() < lh * 1.9){ cell.textContent = full; return null; }
+      const cont = tr.cloneNode(true); cont.classList.add("nd-rowcont"); tr.classList.add("nd-rowsplit");
+      [...cont.children].forEach((c, i) => { c.textContent = i === ci ? rest : ""; });
+      const lab = [...cont.children].find((c, i) => i !== ci && i !== 0); if (lab) lab.textContent = T("(تابع)");
+      return cont;
+    };
     const splitRows = (el, isTable) => {
       const holder = isTable ? el.tBodies[0] : el; if (!holder) return null;
       const moved = [];
       while (!fits() && holder.children.length){ moved.unshift(holder.lastElementChild); holder.lastElementChild.remove(); }
+      // the space left is used: the first row that did not fit starts here and continues on the next page
+      if (isTable && moved.length){ const first = moved[0]; holder.append(first); const cont = splitRow(el, first); if (cont) moved[0] = cont; else first.remove(); }
       if (!holder.children.length){ moved.forEach(r => holder.append(r)); el.remove(); return { whole: el }; }
       if (!moved.length) return { done: true };
       const rest = el.cloneNode(false); rest.classList.add("nd-cont");
@@ -117,7 +139,8 @@
       }
       // a heading (or a block kept with what follows) never ends a page
       const carry = [];
-      while (box.children.length > 1 && box.lastElementChild.matches("h2,h3,.nd-keepnext")){ carry.unshift(box.lastElementChild); box.lastElementChild.remove(); }
+      const keepNext = el => el.matches("h2,h3,.nd-keepnext") || (el.tagName === "P" && /[:：]\s*$/.test(el.textContent));
+      while (box.children.length > 1 && keepNext(box.lastElementChild)){ carry.unshift(box.lastElementChild); box.lastElementChild.remove(); }
       newPage(); queue.unshift(...carry, b);
     }
     // no empty page at the end
@@ -126,9 +149,21 @@
     return { host, pages, vars: { ...v } };
   }
   // o = { head, L (date, ref and first line of the date frame), html, plainHead }
+  // the page's own font, regular and bold, loaded before anything is measured: fonts.ready alone resolves at once when the
+  // font has not started loading yet, and pages measured with the fallback font would overflow once the real one is drawn
+  async function fontsFor(o, sh){
+    if (!document.fonts || !document.fonts.load) return;
+    const host = document.createElement("div"); host.className = "nd-host"; document.body.append(host);
+    const p = pageEl(o.head, sh, BASE, true, o.cls); host.append(p);
+    const c = p.querySelector(".nd-c"); c.innerHTML = '<p>محضر اجتماع 123</p><table><tr><th>م</th><td>نص</td></tr></table>';
+    const fams = new Set([getComputedStyle(c).fontFamily, getComputedStyle(c.querySelector("th")).fontFamily, getComputedStyle(c.querySelector("td")).fontFamily]);
+    host.remove();
+    await Promise.all([...fams].flatMap(f => ["400", "700"].map(wt => document.fonts.load(`${wt} 16px ${f}`, "محضر اجتماع 123").catch(() => null))));
+    await document.fonts.ready;
+  }
   async function render(o){
-    if (document.fonts && document.fonts.ready) await document.fonts.ready;
     const sh = shellOf(o.head, o.L);
+    await fontsFor(o, sh);
     let best = paginate(o, sh, { ...BASE });
     if (best.pages.length > 1){
       const w = { ...BASE };
