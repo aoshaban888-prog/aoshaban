@@ -141,7 +141,7 @@
       ${g.table ? tableHtml(g.table) : ""}${g.key === "files" ? filesHtml() : ""}</fieldset></details>`).join("");
     $("asForm").querySelectorAll("details").forEach(d => d.addEventListener("toggle", () => { d.open ? openG.add(d.dataset.g) : openG.delete(d.dataset.g); }));
     $("asTitle").textContent = (cur.name || "").trim() || "جمعية جديدة";
-    $("asDel").hidden = !curId || !canWrite; $("asSave").hidden = !canWrite;
+    $("asMoreWrap").hidden = !curId || !canWrite; bar.setVisible(canWrite);
     $("asRO").hidden = canWrite;
     ibanUI(false);
     achPreview();
@@ -206,7 +206,7 @@
     if (cl){ cur[cl.dataset.clear] = null; renderForm(); mark(); }
   });
   $("asForm").addEventListener("focusout", e => { if (e.target.dataset && e.target.dataset.p === "iban" && window.SaBanks) e.target.value = SaBanks.group(e.target.value); });
-  function mark(){ dirty = true; $("asState").textContent = "تغييرات غير محفوظة"; }
+  function mark(){ dirty = true; bar.dirty(); }
 
   /* ---------- logo, letterhead and files ---------- */
   const busyNote = t => { $("asState").textContent = t; };
@@ -244,26 +244,27 @@
   }
 
   /* ---------- open, save, delete ---------- */
-  function open(id){
+  async function open(id){
     const a = id ? byId(id) : null; if (id && !a) return;
+    if (cur && !(await bar.guard())) return;
     cur = a ? JSON.parse(JSON.stringify(a)) : { name: "", board: [], files: [] }; curId = a ? a.id : null; dirty = false;
-    openG = new Set(["basic"]); $("asState").textContent = "";
+    openG = new Set(["basic"]); $("asState").textContent = ""; bar.clean(a && a.updatedAt);
     renderList(); renderForm(); window.scrollTo(0, 0);
     if (!a) setTimeout(() => { const n = $("asForm").querySelector('[data-p="name"]'); if (n) n.focus(); }, 50);
   }
   async function close(){
-    if (dirty && canWrite && !(await UI.confirm("في تغييرات غير محفوظة. الخروج بدون حفظ؟", { ok: "خروج بدون حفظ", danger: true }))) return;
+    if (canWrite && !(await bar.guard())) return;
     cur = null; curId = null; dirty = false; renderList();
   }
   const clean = s => typeof s === "string" ? s.trim() : s;
   async function save(){
-    if (!db || !canWrite || !cur) return;
+    if (!db || !canWrite || !cur) return false;
     const name = (cur.name || "").trim();
-    if (!name){ UI.toast("اسم الجمعية مطلوب", "err"); openG.add("basic"); renderForm(); $("asForm").querySelector('[data-p="name"]').focus(); return; }
-    if (items.some(a => a.id !== curId && (a.name || "").trim() === name)){ UI.alert(`توجد جمعية مسجّلة باسم «${name}».`); return; }
+    if (!name){ UI.toast("اسم الجمعية مطلوب", "err"); openG.add("basic"); renderForm(); $("asForm").querySelector('[data-p="name"]').focus(); return false; }
+    if (items.some(a => a.id !== curId && (a.name || "").trim() === name)){ UI.alert(`توجد جمعية مسجّلة باسم «${name}».`); return false; }
     if (window.SaBanks){
       const r = SaBanks.check(cur.iban || "");
-      if (r.state !== "empty" && r.state !== "ok"){ UI.toast(r.state === "partial" ? "رقم الآيبان ناقص: 24 خانة تبدأ بـ SA" : IB_MSG[r.state] || "رقم الآيبان غير صحيح", "err"); openG.add("finance"); renderForm(); const ib = $("asForm").querySelector('[data-p="iban"]'); if (ib) ib.focus(); return; }
+      if (r.state !== "empty" && r.state !== "ok"){ UI.toast(r.state === "partial" ? "رقم الآيبان ناقص: 24 خانة تبدأ بـ SA" : IB_MSG[r.state] || "رقم الآيبان غير صحيح", "err"); openG.add("finance"); renderForm(); const ib = $("asForm").querySelector('[data-p="iban"]'); if (ib) ib.focus(); return false; }
       cur.iban = r.iban; if (r.bank){ cur.bank = r.bank.ar; cur.bankCode = r.code; cur.bankSource = "auto"; } else if (!r.iban && cur.bankSource === "auto"){ cur.bank = ""; cur.bankCode = ""; cur.bankSource = ""; }
     }
     const data = { updatedAt: new Date().toISOString(), updatedBy: me };
@@ -272,31 +273,62 @@
     // every table of the form (board members, achievements): trimmed rows, empty ones dropped
     GROUPS.filter(g => g.table).forEach(g => { data[g.table.k] = (cur[g.table.k] || []).map(r => Object.fromEntries(Object.entries(r || {}).map(([k, v]) => [k, clean(v)]))).filter(r => Object.values(r).some(Boolean)); });
     data.files = cur.files || []; data.logo = cur.logo || null; data.letterheadFile = cur.letterheadFile || null;
-    $("asSave").disabled = true; busyNote("جارٍ الحفظ…");
     try {
       if (curId) await db.collection("associations").doc(curId).set(data, { merge: true });
       else { data.createdAt = data.updatedAt; data.createdBy = me; const id = "a" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); await db.collection("associations").doc(id).set(data); curId = id; }
-      cur = { ...cur, ...data }; dirty = false; busyNote("حُفظت " + new Intl.DateTimeFormat("ar-SA-u-nu-latn", { hour: "numeric", minute: "2-digit" }).format(new Date())); renderForm(); UI.toast("حُفظت بيانات الجمعية");
-    } catch (e){ console.error(e); busyNote("تعذّر الحفظ"); UI.toast("تعذّر الحفظ", "err"); }
-    finally { $("asSave").disabled = false; }
+      cur = { ...cur, ...data }; dirty = false; renderForm(); UI.toast("حُفظت بيانات الجمعية");
+      return true;
+    } catch (e){ console.error("association save failed", e && e.code); UI.toast("تعذّر الحفظ. بياناتك باقية في النموذج", "err"); return false; }
+  }
+  /* deleting an association: from «المزيد» next to its name, after its name is typed. The current structure has no
+     archive for associations, so this is a permanent delete (the letters and documents issued before stay). */
+  function confirmDelete(a){
+    return new Promise(res => {
+      const back = document.createElement("div"); back.className = "ui-scrim";
+      const box = document.createElement("div"); box.className = "ui-dialog as-delask"; box.setAttribute("role", "alertdialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-labelledby", "asDelT");
+      box.innerHTML = `<h2 id="asDelT">حذف الجمعية نهائياً</h2>
+        <p>ستُحذف «<b data-i18n-skip></b>» من قاعدة الجمعيات مع بياناتها (الأساسية، والتواصل، والحوكمة، والبيانات المالية، والإنجازات) وكليشتها المحفوظة في مكتبة اللوائح. لا يمكن التراجع عن الحذف.</p>
+        <p class="muted-text">الخطابات والوثائق الصادرة سابقاً لا تتأثر، لكنها لن تجد بيانات الجمعية عند إنشاء خطابات جديدة لها.</p>
+        <label class="as-delask-l">للتأكيد اكتب اسم الجمعية كما هو<input class="input" type="text" autocomplete="off" spellcheck="false"></label>
+        <div class="ui-actions"><button type="button" class="btn danger" data-r="ok" disabled>حذف نهائياً</button><button type="button" class="btn ghost" data-r="no">إلغاء</button></div>`;
+      box.querySelector("b").textContent = a.name;
+      const inp = box.querySelector("input"), ok = box.querySelector('[data-r="ok"]');
+      inp.addEventListener("input", () => { ok.disabled = inp.value.trim() !== String(a.name || "").trim(); });
+      const done = v => { document.removeEventListener("keydown", key, true); back.remove(); box.remove(); res(v); };
+      const key = e => { if (e.key === "Escape"){ e.stopPropagation(); done(false); } if (e.key === "Enter" && !ok.disabled && document.activeElement === inp) done(true); };
+      document.addEventListener("keydown", key, true);
+      back.addEventListener("click", () => done(false));
+      box.addEventListener("click", e => { const b = e.target.closest("[data-r]"); if (b && !b.disabled) done(b.dataset.r === "ok"); });
+      document.body.append(back, box); inp.focus();
+    });
   }
   async function remove(){
-    const a = byId(curId); if (!a) return;
-    if (!(await UI.confirm(`حذف «${a.name}» من قاعدة الجمعيات نهائياً؟ تُحذف معها كليشتها المحفوظة في مكتبة اللوائح. الخطابات والوثائق السابقة لا تتأثر.`, { ok: "حذف", danger: true }))) return;
+    const a = byId(curId); if (!a || !canWrite) return;
+    if (!(await confirmDelete(a))) return;
     try {
       for (let i = 0; i < (a.lhChunks || 0); i++) await db.collection("letterheads").doc(`${a.id}_${i}`).delete().catch(() => {});
       await db.collection("associations").doc(a.id).delete();
-      cur = null; curId = null; dirty = false; renderList(); UI.toast("حُذفت الجمعية");
-    } catch (e){ console.error(e); UI.toast("تعذّر الحذف", "err"); }
+      cur = null; curId = null; dirty = false; bar.clean(); renderList(); UI.toast("حُذفت الجمعية");
+    } catch (e){ console.error("association delete failed", e && e.code); UI.toast("تعذّر الحذف", "err"); }
   }
   $("asNew").addEventListener("click", () => open(null));
   $("asBack").addEventListener("click", close);
-  $("asSave").addEventListener("click", save);
-  $("asDel").addEventListener("click", remove);
+  const bar = window.FormActionBar.create({
+    host: $("asEditor"),
+    isActive: () => !!cur && canWrite && !$("asEditor").hidden,
+    onSave: save,
+    onCancel: () => close(),
+    // leaving without saving: the form goes back to what is saved (a new, unsaved association is dropped)
+    onDiscard: () => { dirty = false; const a = curId && byId(curId); if (a) cur = JSON.parse(JSON.stringify(a)); else { cur = null; curId = null; } renderList(); if (cur) renderForm(); },
+  });
+  const moreMenu = (v) => { $("asMoreMenu").hidden = !v; $("asMore").setAttribute("aria-expanded", String(v)); };
+  $("asMore").addEventListener("click", e => { e.stopPropagation(); moreMenu($("asMoreMenu").hidden); });
+  document.addEventListener("click", e => { if (!e.target.closest("#asMoreWrap")) moreMenu(false); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") moreMenu(false); });
+  $("asDel").addEventListener("click", () => { moreMenu(false); remove(); });
   $("asQ").addEventListener("input", renderList);
   $("asFRegion").addEventListener("change", renderList);
   GROUPS[0].fields.find(f => f.k === "region").options.forEach(r => $("asFRegion").append(new Option(r, r)));
-  window.addEventListener("beforeunload", e => { if (dirty) e.preventDefault(); });
 
   function connect({ db: d, user }){
     if (unsub){ unsub(); unsub = null; }

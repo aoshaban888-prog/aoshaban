@@ -307,6 +307,26 @@
     [
       "^تعذر التعرف على البنك · المحفوظ: (.+)$",
       "Couldn't identify the bank · saved: {1}"
+    ],
+    [
+      "^آخر حفظ: اليوم، الساعة (.+) صباحاً$",
+      "Last saved: today at {1} am"
+    ],
+    [
+      "^آخر حفظ: اليوم، الساعة (.+) مساءً$",
+      "Last saved: today at {1} pm"
+    ],
+    [
+      "^آخر حفظ: أمس، الساعة (.+) صباحاً$",
+      "Last saved: yesterday at {1} am"
+    ],
+    [
+      "^آخر حفظ: أمس، الساعة (.+) مساءً$",
+      "Last saved: yesterday at {1} pm"
+    ],
+    [
+      "^آخر حفظ: (.+)$",
+      "Last saved: {1}"
     ]
   ],
   "strings": {
@@ -842,6 +862,29 @@
     "لا توجد قائمة إنجازات في الخطاب لتحريرها": "There's no achievements list in the letter to edit",
     "كل إنجازات الجمعية مدرجة بالفعل": "All the association's achievements are already included",
     "تحريك للأعلى": "Move up",
-    "تحريك للأسفل": "Move down"
+    "تحريك للأسفل": "Move down",
+    "حفظ التغييرات": "Save changes",
+    "جارٍ الحفظ…": "Saving…",
+    "حفظ التغييرات (Ctrl+S)": "Save changes (Ctrl+S)",
+    "حفظ البيانات": "Save data",
+    "لا توجد تغييرات": "No changes",
+    "لديك تغييرات غير محفوظة": "You have unsaved changes",
+    "جارٍ حفظ التغييرات…": "Saving changes…",
+    "تم حفظ جميع التغييرات": "All changes saved",
+    "تعذّر حفظ التغييرات. بياناتك باقية، حاول مرة أخرى": "Couldn't save the changes. Your data is still here; try again",
+    "لديك تغييرات غير محفوظة، ماذا تريد أن تفعل؟": "You have unsaved changes. What would you like to do?",
+    "حفظ التغييرات والمتابعة": "Save changes and continue",
+    "تجاهل التغييرات والمغادرة": "Discard changes and leave",
+    "البقاء في الصفحة": "Stay on the page",
+    "المزيد من الخيارات": "More options",
+    "حذف الجمعية": "Delete association",
+    "حذف الجمعية نهائياً": "Delete the association permanently",
+    "للتأكيد اكتب اسم الجمعية كما هو": "To confirm, type the association's name exactly",
+    "حذف نهائياً": "Delete permanently",
+    "تعذّر الحفظ. بياناتك باقية في النموذج": "Couldn't save. Your data is still in the form",
+    "حُفظت بيانات الجمعية": "Association details saved",
+    "حُذفت الجمعية": "Association deleted",
+    "تعذّر الحذف": "Couldn't delete",
+    "الخطابات والوثائق الصادرة سابقاً لا تتأثر، لكنها لن تجد بيانات الجمعية عند إنشاء خطابات جديدة لها.": "Letters and documents issued before are not affected, but new letters will no longer find this association's details."
   }
 }
