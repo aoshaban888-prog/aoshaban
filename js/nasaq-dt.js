@@ -66,7 +66,10 @@
     const p = /^(\d{2}):(\d{2})/.exec(v || ""); if (!p) return "";
     const h = +p[1], mi = p[2];
     if (cfg().h24) return dg(`${pad(h)}:${mi}`);
-    const am = h < 12; return dg(`${pad(h % 12 || 12)}:${mi}`) + " " + (EN() ? (am ? "AM" : "PM") : (am ? "صباحًا" : "مساءً"));
+    const am = h < 12, hm = dg(`${pad(h % 12 || 12)}:${mi}`);
+    if (EN()) return hm + " " + (am ? "AM" : "PM");
+    // Arabic reads ص 09:00 from the left: a left-to-right isolate keeps that order inside right-to-left text
+    return "\u2066" + (am ? "ص" : "م") + " " + hm + "\u2069";
   }
   // typed dates: 1/12/2026, 2026-12-01, 01122026; a year below 1700 is read as Hijri (15/6/1448 or 15/6/1448 هـ)
   function parseDate(txt){
@@ -189,7 +192,7 @@
     if (ctl.kind === "time") v = parseTime(t);
     else if (ctl.kind === "date") v = parseDate(t);
     else { const m = /^(\S+)\s+(.+)$/.exec(t); const d = m ? parseDate(m[1]) : parseDate(t), tm = m ? parseTime(m[2]) : "00:00"; v = d && tm ? d + "T" + tm : null; }
-    if (!v){ setErr(ctl, ctl.kind === "time" ? T("وقت غير صحيح، مثال: 10:30 صباحًا") : T("تاريخ غير صحيح، اكتبه بصيغة يوم/شهر/سنة")); return false; }
+    if (!v){ setErr(ctl, ctl.kind === "time" ? T("وقت غير صحيح، مثال: 10:30 ص") : T("تاريخ غير صحيح، اكتبه بصيغة يوم/شهر/سنة")); return false; }
     if (ctl.kind !== "time"){
       const r = ctl.inp.__nqRange, role = r ? r.role : null, l = limits(ctl.inp, role, role === "to" ? raw(r.from) : "");
       if (role === "to" && raw(r.from) && v.slice(0, 10) < raw(r.from)){ setErr(ctl, T("تاريخ النهاية يسبق تاريخ البداية")); return false; }
@@ -341,9 +344,9 @@
   // time wheels
   function timeCols(){
     const h24 = cfg().h24, mins = Array.from({ length: 60 }, (_, i) => i);
-    return [["h", h24 ? Array.from({ length: 24 }, (_, i) => i) : Array.from({ length: 12 }, (_, i) => i + 1), "الساعة"], ["m", mins, "الدقائق"]].concat(h24 ? [] : [["p", [0, 1], "الفترة"]]);
+    return (h24 ? [] : [["p", [0, 1], "الفترة"]]).concat([["h", h24 ? Array.from({ length: 24 }, (_, i) => i) : Array.from({ length: 12 }, (_, i) => i + 1), "الساعة"], ["m", mins, "الدقائق"]]);
   }
-  const pLabel = i => EN() ? (i ? "PM" : "AM") : (i ? "مساءً" : "صباحًا");
+  const pLabel = i => EN() ? (i ? "PM" : "AM") : (i ? "م" : "ص");
   function idxOf(k){ const { st } = cur, h24 = cfg().h24; return k === "h" ? (h24 ? st.th : (st.th % 12 || 12) - 1) : k === "m" ? st.tm : (st.th >= 12 ? 1 : 0); }
   function renderTime(){
     const { el, st } = cur, box = el.querySelector(".nq-timebox");

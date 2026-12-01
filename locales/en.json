@@ -1047,7 +1047,6 @@
     "تاريخ النهاية يسبق تاريخ البداية": "The end date is before the start date",
     "التاريخ خارج النطاق المسموح": "The date is outside the allowed range",
     "تاريخ غير صحيح، اكتبه بصيغة يوم/شهر/سنة": "Invalid date, type it as dd/mm/yyyy",
-    "وقت غير صحيح، مثال: 10:30 صباحًا": "Invalid time, e.g. 10:30 AM",
     "آخر 30 يومًا": "Last 30 days",
     "الشهر الماضي": "Last month",
     "هذه السنة": "This year",
@@ -1062,6 +1061,7 @@
     "هجري (أم القرى)": "Hijri (Umm al-Qura)",
     "الأوقات المفضلة": "Favourite times",
     "تُحفظ التواريخ بالميلادي والأوقات بنظام 24 ساعة دائماً، وهذه الإعدادات للعرض فقط. ويستطيع كل مستخدم التبديل بين الميلادي والهجري من داخل التقويم ويُحفظ اختياره له.": "Dates are always stored as Gregorian and times in 24-hour form; these settings only change how they are shown. Each user can switch between Gregorian and Hijri inside the calendar, and the choice is kept for them.",
-    "اكتب الأوقات بصيغة 08:00 مفصولة بفواصل": "Type the times as 08:00, separated by commas"
+    "اكتب الأوقات بصيغة 08:00 مفصولة بفواصل": "Type the times as 08:00, separated by commas",
+    "وقت غير صحيح، مثال: 10:30 ص": "Invalid time, e.g. 10:30 AM"
   }
 }
