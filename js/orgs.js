@@ -337,12 +337,13 @@
       <div class="og-pbody">${ptab === "overview" ? overview(a, myDocs, myMeets, dl) : ptab === "docs" ? docsTable(myDocs.sort((x, y) => String(x.expires || "9").localeCompare(String(y.expires || "9"))), false)
         : ptab === "meetings" ? meetingsList(myMeets.sort((x, y) => String(y.date || "").localeCompare(String(x.date || ""))), false) : ptab === "policies" ? policiesTab(a) : tasksTab(tasks)}</div>`;
   }
+  const boardOf = a => window.MeetAtt ? MeetAtt.boardList(a) : (a.board || []);
   function overview(a, myDocs, myMeets, dl){
     const yr = today().slice(0, 4), decs = myMeets.flatMap(m => m.decisions || []), openDecs = decs.filter(d => !decisionDone(d)).length;
     const valid = myDocs.filter(x => !isDay(x.expires) || days(x.expires) >= 0).length, expired = myDocs.length - valid, soon = myDocs.filter(x => isDay(x.expires) && days(x.expires) >= 0 && days(x.expires) <= 90).length;
     const pol = T() && T().policies ? T().policies : [], stg = pol.map(p => polStage(a, p.id));
     const board = isDay(a.boardEnd) ? days(a.boardEnd) : null;
-    const info = [["رقم الترخيص", a.license], ["الرقم الموحد", a.unifiedNo], ["تاريخ التأسيس", a.founded ? fmtG(a.founded) : ""], ["جهة الإشراف", a.supervisor], ["رئيس مجلس الإدارة", a.chairman], ["المدير التنفيذي", a.ceo], ["المشرف المالي", a.treasurer],
+    const info = [["رقم الترخيص", a.license], ["الرقم الموحد", a.unifiedNo], ["تاريخ التأسيس", a.founded ? fmtG(a.founded) : ""], ["جهة الإشراف", a.supervisor], ["رئيس مجلس الإدارة", a.chairman], ["المدير التنفيذي", a.ceo], ["المدير المالي", a.treasurer],
       ["دورة المجلس", a.boardStart || a.boardEnd ? `${fmtG(a.boardStart)} ← ${fmtG(a.boardEnd)}` : ""], ["الهاتف", a.phone || a.mobile], ["البريد", a.email]].filter(x => x[1]);
     return `<div class="og-kpis">
         <div><b>${valid}</b><span>وثائق سارية</span>${soon ? `<small style="color:var(--warn)">${soon} تنتهي خلال 90 يوماً</small>` : ""}${expired ? `<small style="color:var(--danger)">${expired} منتهية</small>` : ""}</div>
@@ -355,7 +356,7 @@
         <section class="card"><div class="card-h"><h2>الاستحقاقات القادمة</h2><a class="link" href="#/orgs/deadlines">مركز الاستحقاقات</a></div>
           ${dl.filter(x => x.days <= 365).slice(0, 7).map(x => `<div class="og-dl"><span>${esc(x.title)}<small>${esc(x.kindLabel)} · ${fmtG(x.date)}</small></span>${pill(left(x.days), BAND_L[x.band][1])}</div>`).join("") || '<p class="muted-text">لا توجد استحقاقات خلال سنة.</p>'}</section>
         <section class="card"><div class="card-h"><h2>بيانات أساسية</h2></div><dl class="og-info">${info.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("") || '<p class="muted-text">لم تُستكمل بيانات الجمعية بعد.</p>'}</dl>
-          ${(a.board || []).length ? `<h3 class="og-h3">أعضاء مجلس الإدارة</h3><ul class="og-board">${a.board.map((b, i) => { const r = window.MeetAtt ? MeetAtt.memberRecord(a, myMeets, b) : null; return `<li><button type="button" class="og-bm" data-p="mhist" data-i="${i}" title="سجل حضور العضو"><b>${esc(b.name || "")}</b><small>${esc(b.role || "")}</small>${r && r.eligible ? `<em>حضور ${r.pct}% (${r.present}/${r.eligible})</em>` : ""}</button></li>`; }).join("")}</ul>` : ""}</section>
+          ${boardOf(a).length ? `<h3 class="og-h3">أعضاء مجلس الإدارة</h3><ul class="og-board">${boardOf(a).map((b, i) => { const r = window.MeetAtt ? MeetAtt.memberRecord(a, myMeets, b) : null; return `<li><button type="button" class="og-bm" data-p="mhist" data-i="${i}" title="سجل حضور العضو"><b>${esc(b.name || "")}</b><small>${esc(b.role || "")}</small>${r && r.eligible ? `<em>حضور ${r.pct}% (${r.present}/${r.eligible})</em>` : ""}</button></li>`; }).join("")}</ul>` : ""}</section>
       </div>
       ${a.vision || a.mission ? `<section class="card og-vm">${a.vision ? `<div><h3 class="og-h3">الرؤية</h3><p>${esc(a.vision)}</p></div>` : ""}${a.mission ? `<div><h3 class="og-h3">الرسالة</h3><p>${esc(a.mission)}</p></div>` : ""}</section>` : ""}`;
   }
@@ -373,7 +374,7 @@
     const a = pid && window.Assocs ? Assocs.byId(pid) : null;
     const pb = e.target.closest("[data-p]");
     if (prof && pb){ const k = pb.dataset.p;
-      if (k === "back") closeProfile(); if (k === "edit") Assocs.edit(pid); if (k === "doc") editDoc(null); if (k === "meet") openMeeting(null, { assocId: pid }); if (k === "mhist" && a && window.MeetAtt){ const b = (a.board || [])[+pb.dataset.i]; if (b) MeetAtt.showRecord(a, meets, b, openMeeting); } return; }
+      if (k === "back") closeProfile(); if (k === "edit") Assocs.edit(pid); if (k === "doc") editDoc(null); if (k === "meet") openMeeting(null, { assocId: pid }); if (k === "mhist" && a && window.MeetAtt){ const b = boardOf(a)[+pb.dataset.i]; if (b) MeetAtt.showRecord(a, meets, b, openMeeting); } return; }
     const pt = e.target.closest("[data-pt]"); if (pt){ ptab = pt.dataset.pt; drawProfile(); return; }
     const meetBtn = e.target.closest("[data-meet]");
     if (meetBtn && meetBtn.classList.contains("og-meet")){ openMeeting(meetBtn.dataset.meet); return; }

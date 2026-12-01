@@ -37,7 +37,7 @@
     ], table: { k: "awards", title: "إنجازات الجمعية وجوائزها", add: "+ إضافة إنجاز", reorder: true, preview: "ach", cols: [{ k: "rank", label: "المركز المحقق", w: 1.3, bold: true, ph: "مثال: المركز الأول" }, { k: "name", label: "اسم الجائزة", w: 2.2, ph: "مثال: جائزة التنمية الشبابية" }, { k: "scope", label: "نطاق الجائزة", w: 1.5, ph: "مثال: على مستوى المملكة" }, { k: "year", label: "السنة (اختياري)", w: .8, dir: "ltr" }] } },
     { key: "governance", title: "الحوكمة والقيادة", fields: [
       { k: "chairman", label: "رئيس مجلس الإدارة" }, { k: "viceChairman", label: "نائب الرئيس" },
-      { k: "ceo", label: "المدير التنفيذي" }, { k: "treasurer", label: "المشرف المالي" },
+      { k: "ceo", label: "المدير التنفيذي" }, { k: "treasurer", label: "المدير المالي" },
       { k: "boardStart", label: "بداية دورة المجلس", type: "date" }, { k: "boardEnd", label: "نهاية دورة المجلس", type: "date" },
       { k: "generalAssembly", label: "عدد أعضاء الجمعية العمومية", dir: "ltr" },
     ], table: { k: "board", title: "أعضاء مجلس الإدارة", cols: [{ k: "name", label: "الاسم", w: 2 }, { k: "role", label: "المنصب", w: 1.4 }, { k: "mobile", label: "الجوال", dir: "ltr" }, { k: "email", label: "البريد", dir: "ltr", w: 1.4 }] } },

@@ -1178,6 +1178,7 @@
     "تُحتسب الاجتماعات التي كان العضو ضمن قائمتها فقط، فلا يُعدّ غائباً عن اجتماعات قبل عضويته أو بعدها.": "Only meetings whose list included the member are counted, so they are never counted absent from meetings before or after their membership.",
     "سجل حضور العضو": "Member attendance record",
     "اجتماع إداري": "Administrative meeting",
-    "قواعد النصاب": "Quorum rules"
+    "قواعد النصاب": "Quorum rules",
+    "المدير المالي": "Finance director"
   }
 }

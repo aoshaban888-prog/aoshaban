@@ -43,9 +43,17 @@
   // chairman, vice, the other posts as recorded, then members; the record's order inside each rank
   const rank = r => { r = norm(r); if (!r) return 4; if (/نائب/.test(r)) return 1; if (/رئيس/.test(r)) return 0; if (/^عضو/.test(r)) return 3; return 2; };
   const memberKey = r => r.id || "n:" + nkey(r.name);
-  function boardMembers(a, c){
+  // the board table of the term; for the current term, the chairman and vice from their own fields join it when the table doesn't list them
+  function boardRows(a, c){
     let rows = (c && c.board || []).filter(r => r && norm(r.name));
-    if (!rows.length && c && c.current) rows = [[a.chairman, "رئيس مجلس الإدارة"], [a.viceChairman, "نائب رئيس مجلس الإدارة"]].filter(x => norm(x[0])).map(([name, role]) => ({ name, role }));
+    if (a && c && c.current){
+      const lead = [[a.chairman, "رئيس مجلس الإدارة"], [a.viceChairman, "نائب رئيس مجلس الإدارة"]].filter(x => norm(x[0]) && !rows.some(r => nkey(r.name) === nkey(x[0]))).map(([name, role]) => ({ name: norm(name), role }));
+      rows = [...lead, ...rows];
+    }
+    return rows;
+  }
+  function boardMembers(a, c){
+    const rows = boardRows(a, c);
     const seen = new Set(), out = [];
     rows.forEach((r, i) => { const k = nkey(r.name); if (seen.has(k)) return; seen.add(k); out.push({ key: memberKey(r), memberId: r.id || null, name: norm(r.name), role: norm(r.role), photo: typeof r.photo === "string" ? r.photo : (r.photo && r.photo.url) || "", i }); });
     return out.sort((x, y) => rank(x.role) - rank(y.role) || x.i - y.i).map(({ i, ...x }) => ({ ...x, status: "", note: "" }));
@@ -215,7 +223,7 @@
       if (k === "sync"){
         const f = cycleFor(c.a, c.m.date), fresh = boardMembers(c.a, att.cycle ? (cycles(c.a).find(x => sameCycle(x, att.cycle)) || f.c) : f.c);
         const add = fresh.filter(x => !att.members.some(y => y.key === x.key || nkey(y.name) === nkey(x.name)));
-        att.members.push(...add); if (add.length){ markFn(); drawList(); } UI.toast(add.length ? `${T("أُضيف")} ${add.length}` : T("القائمة مطابقة لملف الجمعية")); return;
+        add.forEach(x => { const at = att.members.findIndex(y => rank(y.role) > rank(x.role)); at < 0 ? att.members.push(x) : att.members.splice(at, 0, x); }); if (add.length){ markFn(); drawList(); } UI.toast(add.length ? `${T("أُضيف")} ${add.length}` : T("القائمة مطابقة لملف الجمعية")); return;
       }
       if (k === "allp"){ att.members.forEach(x => { x.status = "present"; }); markFn(); drawList(); return; }
       if (k.startsWith("sel:")){ if (!ui.sel.size){ UI.toast(T("حدّد الأعضاء أولاً"), "err"); return; } const st = k.slice(4); att.members.forEach(x => { if (ui.sel.has(x.key)) x.status = st; }); ui.sel.clear(); const al = $("maAll"); if (al) al.checked = false; markFn(); drawList(); return; }
@@ -336,6 +344,6 @@
 
   window.MeetAtt = {
     attach(o){ ctxFn = o.ctx; markFn = o.mark || (() => {}); },
-    sections, outInner, build, stats, quorum, result, clean, printHtml, memberRecord, showRecord, memberKey, cycles, cycleFor, parseRule, source: SRC,
+    sections, outInner, build, boardList: a => boardRows(a, cycles(a)[0]), stats, quorum, result, clean, printHtml, memberRecord, showRecord, memberKey, cycles, cycleFor, parseRule, source: SRC,
   };
 })();
