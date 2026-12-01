@@ -294,11 +294,14 @@ ${HELLO}
   const schOf = t => (t && t.schema && Array.isArray(t.schema.fields) && Array.isArray(t.schema.contexts) && t.schema.contexts.length ? t.schema : null);
   const SF = f => (SCH ? SCH.fields.find(x => x.id === f) : null);
   const arr = v => { if (Array.isArray(v)) return v; if (typeof v === "string" && v.trim().startsWith("[")) { try { const a = JSON.parse(v); return Array.isArray(a) ? a : []; } catch { return []; } } return []; };
-  const rowFilled = r => r && Object.values(r).some(x => String(x ?? "").trim());
+  const rowFilled = r => r && Object.entries(r).some(([k, x]) => k !== "on" && String(x ?? "").trim());
+  // the association's achievements: one official wording for every template (js/achievements.js)
+  const isAch = f => !!f && f.type === "repeat" && (f.ach || f.source === "awards" || f.id === "إنجازات الجمعية");
+  const achFmt = (id, v) => ({ ...(window.Achievements ? Achievements.DEFAULTS : {}), ...((v && v[id + "#fmt"]) || values[id + "#fmt"] || {}) });
   function present(name, v){
     const s = SF(name), x = v[name];
     if (s && s.type === "toggle") return x === true || x === "1" || x === "true";
-    if (s && (s.type === "repeat" || s.type === "table")) return arr(x).some(rowFilled);
+    if (s && (s.type === "repeat" || s.type === "table")) return arr(x).some(r => rowFilled(r) && r.on !== false);
     return String(x ?? "").trim() !== "";
   }
   // "A&B|!C": either (A and B) or (not C)
@@ -308,7 +311,12 @@ ${HELLO}
   const defOf = f => f.def != null ? f.def : f.type === "toggle" ? false : f.type === "repeat" || f.type === "table" ? [] : f.id === CLOSING ? CLOSINGS[0] : "";
   const itemText = (f, r) => { const c = f.cols || []; const parts = c.map(x => String(r[x.k] ?? "").trim()); if (!parts[0]) return ""; const rest = parts.slice(1).filter((p, i) => p && !(c[i + 1] && c[i + 1].k === "year")); const yr = c.findIndex(x => x.k === "year"); return parts[0] + (rest.length ? " – " + rest.join(" – ") : "") + (yr > 0 && parts[yr] ? ` (${parts[yr]})` : ""); };
   function repeatHtml(raw, v){
-    const f = SF(raw), items = arr(v[raw]).map(r => itemText(f, r)).filter(Boolean);
+    const f = SF(raw);
+    if (isAch(f) && window.Achievements){
+      const h = Achievements.html(arr(v[raw]).filter(rowFilled), achFmt(raw, v));
+      return h ? `<span class="lt-v lt-list lt-long lt-achbox" data-f="${esc(raw)}">${h}</span>` : `<span class="lt-blank" data-f="${esc(raw)}">${esc(raw)}</span>`;
+    }
+    const items = arr(v[raw]).map(r => itemText(f, r)).filter(Boolean);
     return items.length ? `<span class="lt-v lt-list lt-long" data-f="${esc(raw)}">${items.map(x => "• " + esc(x)).join("<br>")}</span>` : `<span class="lt-blank" data-f="${esc(raw)}">${esc(raw)}</span>`;
   }
   function tableHtml(raw, v){
@@ -581,7 +589,7 @@ ${HELLO}
     SCH = schOf(t); const cx = SCH ? ctxOf(t) : null, tb = cx ? cx.body : t.body;
     const defs = defaultsOf(tb);
     const fields = Object.fromEntries(fieldsOf(tb).flatMap(f => f === RECIP ? [[f, values[f] || ""], [f + "#p", values[f + "#p"] ?? "السادة"], ...(values[f + "#s"] != null ? [[f + "#s", values[f + "#s"]]] : [])] : [[f, values[f] ?? defs[f] ?? (f === CLOSING ? CLOSINGS[0] : "")]]));
-    if (SCH){ SCH.fields.forEach(f => { if (f.type !== "closing") fields[f.id] = values[f.id] ?? defOf(f); }); fields[SCH.ctxField || DYN_CTX_FIELD] = cx.id; }
+    if (SCH){ SCH.fields.forEach(f => { if (f.type !== "closing") fields[f.id] = values[f.id] ?? defOf(f); if (isAch(f) && values[f.id + "#fmt"]) fields[f.id + "#fmt"] = values[f.id + "#fmt"]; }); fields[SCH.ctxField || DYN_CTX_FIELD] = cx.id; }
     return { ref: editingLetter && editingLetter.kind !== "request" ? editingLetter.ref : undefined, title: t.title, body: tb, html: cx ? !!cx.html : !!t.html, templateId: t.id || "", headId: $("hrHead").value || "", assoc: $("hrAssoc").value.trim(), date: $("hrDate").value || ymd(new Date()),
              fields, signName: $("hrSignName").value.trim(), signRole: $("hrSignRole").value.trim(), showSig: !pendSign() && $("hrShowSig").checked, showStamp: !pendSign() && $("hrShowStamp").checked };
   }
@@ -811,7 +819,9 @@ ${HELLO}
   }
   // a list of items (achievements, team members) or table rows (drivers and vehicles, custom details): add, edit, delete, reorder
   function rowsEditor(f, lbl, help){
-    const wrap = document.createElement("div"); wrap.className = "hr-rows";
+    const ach = isAch(f) && window.Achievements;
+    if (ach) f = { ...f, cols: Achievements.COLS };
+    const wrap = document.createElement("div"); wrap.className = "hr-rows" + (ach ? " hr-ach" : "");
     const head = document.createElement("div"); head.className = "hr-rows-h"; head.innerHTML = lbl + help;
     const list = document.createElement("div"); list.className = "hr-rows-l";
     const get = () => arr(values[f.id]).map(r => ({ ...r }));
@@ -820,27 +830,63 @@ ${HELLO}
       const rows = get(); list.innerHTML = "";
       rows.forEach((r, i) => {
         const it = document.createElement("div"); it.className = "hr-ri";
-        it.innerHTML = `<div class="hr-ri-h"><b>${esc(f.kv ? "خانة" : f.itemLabel || f.addLabel || "عنصر").replace(/^إضافة\s*/, "")} ${i + 1}</b><span><button type="button" data-a="up" aria-label="أعلى"${i ? "" : " disabled"}>↑</button><button type="button" data-a="down" aria-label="أسفل"${i < rows.length - 1 ? "" : " disabled"}>↓</button><button type="button" data-a="del" aria-label="حذف">×</button></span></div><div class="hr-ri-g"></div>`;
+        it.draggable = !!ach; it.dataset.i = i;
+        it.innerHTML = `<div class="hr-ri-h">${ach ? `<label class="hr-ri-on"><input type="checkbox" data-on${r.on === false ? "" : " checked"}> إدراج</label>` : ""}<b>${esc(f.kv ? "خانة" : f.itemLabel || f.addLabel || "عنصر").replace(/^إضافة\s*/, "")} ${i + 1}</b><span><button type="button" data-a="up" aria-label="أعلى"${i ? "" : " disabled"}>↑</button><button type="button" data-a="down" aria-label="أسفل"${i < rows.length - 1 ? "" : " disabled"}>↓</button><button type="button" data-a="del" aria-label="حذف">×</button></span></div><div class="hr-ri-g"></div>`;
         const g = it.querySelector(".hr-ri-g");
-        (f.cols || []).forEach(c => { const l = document.createElement("label"); l.className = "hr-ri-f"; l.innerHTML = `<span>${esc(c.label)}${c.opt ? ' <i>اختياري</i>' : ""}</span><input class="input" type="text"${c.sensitive ? ' inputmode="numeric" autocomplete="off"' : ""}>`; const inp = l.querySelector("input"); inp.value = r[c.k] ?? "";
+        if (r.on === false) it.classList.add("off");
+        (f.cols || []).forEach(c => { const l = document.createElement("label"); l.className = "hr-ri-f"; l.innerHTML = `<span>${esc(c.label)}${c.opt ? ' <i>اختياري</i>' : ""}</span><input class="input${c.bold ? " hr-bold" : ""}" type="text"${c.sensitive ? ' inputmode="numeric" autocomplete="off"' : ""}>`; const inp = l.querySelector("input"); inp.value = r[c.k] ?? "";
           inp.addEventListener("input", () => { const all = get(); all[i] = { ...all[i], [c.k]: inp.value }; values[f.id] = all; dynChanged(); }); g.append(l); });
+        const onBox = it.querySelector("[data-on]"); if (onBox) onBox.addEventListener("change", () => { const all = get(); all[i] = { ...all[i], on: onBox.checked }; values[f.id] = all; it.classList.toggle("off", !onBox.checked); dynChanged(); achPv(); });
         it.addEventListener("click", e => { const b = e.target.closest("[data-a]"); if (!b) return; const all = get(); const a = b.dataset.a;
           if (a === "del") all.splice(i, 1); else { const j = a === "up" ? i - 1 : i + 1; if (j < 0 || j >= all.length) return; [all[i], all[j]] = [all[j], all[i]]; }
           save(all); paint(); });
         list.append(it);
       });
+      achPv();
     };
+    // achievements: the preview of the wording, the settings, select all / none, drag to reorder
+    const pv = document.createElement("div"); pv.className = "hr-achpv";
+    function achPv(){ if (!ach) return; const h = Achievements.html(get().filter(rowFilled), achFmt(f.id)); pv.innerHTML = `<span class="hr-achpv-t">معاينة التنسيق</span><div class="lt-achbox">${h || '<span class="muted-text">لا توجد إنجازات محددة</span>'}</div>`; }
+    let dragI = null;
+    if (ach){
+      list.addEventListener("dragstart", e => { const it = e.target.closest(".hr-ri"); if (!it || e.target.closest("input")) return; dragI = +it.dataset.i; it.classList.add("drag"); try { e.dataTransfer.setData("text/plain", String(dragI)); } catch {} });
+      list.addEventListener("dragover", e => { if (dragI != null && e.target.closest(".hr-ri")) e.preventDefault(); });
+      list.addEventListener("drop", e => { const it = e.target.closest(".hr-ri"); if (dragI == null || !it) return; e.preventDefault(); const to = +it.dataset.i, all = get(); const [m] = all.splice(dragI, 1); all.splice(to, 0, m); dragI = null; save(all); paint(); });
+      list.addEventListener("dragend", () => { dragI = null; list.querySelectorAll(".drag").forEach(x => x.classList.remove("drag")); });
+    }
     const acts = document.createElement("div"); acts.className = "hr-rows-a";
     acts.innerHTML = `<button type="button" class="btn small">+ ${esc(f.addLabel || "إضافة")}</button>${f.source ? `<button type="button" class="btn small ghost">جلب من ملف الجمعية</button>` : ""}`;
     const [add, pull] = acts.querySelectorAll("button");
+    let opts = null;
+    if (ach){
+      const fm = achFmt(f.id);
+      opts = document.createElement("div"); opts.className = "hr-achopt";
+      opts.innerHTML = `<div class="hr-achsel"><button type="button" class="linkbtn" data-sel="1">تحديد الكل</button><button type="button" class="linkbtn" data-sel="0">إلغاء تحديد الكل</button></div>
+        <label class="s-check"><input type="checkbox" data-fm="year"${fm.year ? " checked" : ""}> إظهار السنة</label><label class="s-check"><input type="checkbox" data-fm="kashida"${fm.kashida ? " checked" : ""}> تمديد الحروف (الكشيدة)</label>
+        <label class="hr-achdeg">درجة التمديد <select class="select" data-fm="degree"${fm.kashida ? "" : " disabled"}><option value="1"${fm.degree == 1 ? " selected" : ""}>خفيف</option><option value="2"${fm.degree == 2 ? " selected" : ""}>متوازن</option><option value="3"${fm.degree == 3 ? " selected" : ""}>واسع</option></select></label>
+        <button type="button" class="btn small ghost hr-achfree" title="تصبح الإنجازات نصاً عادياً في الخطاب يمكن تعديل صياغته يدوياً، ولا تتغير بعدها من هذه الخانات">تحرير الصياغة يدوياً في الخطاب</button>`;
+      opts.addEventListener("change", e => { const k = e.target.dataset.fm; if (!k) return; values[f.id + "#fmt"] = { ...achFmt(f.id), [k]: k === "degree" ? +e.target.value : e.target.checked }; const d = opts.querySelector('[data-fm="degree"]'); d.disabled = !values[f.id + "#fmt"].kashida; dynChanged(); achPv(); });
+      opts.addEventListener("click", e => {
+        const s = e.target.closest("[data-sel]"); if (s){ save(get().map(r => ({ ...r, on: s.dataset.sel === "1" }))); paint(); return; }
+        if (e.target.closest(".hr-achfree")){
+          // the list becomes ordinary text in this letter (bold ranks kept); later field changes no longer touch it
+          const el = $("hrPaper").querySelector(`.lt-body [data-f="${CSS.escape(f.id)}"]`); if (!el || !el.classList.contains("lt-achbox")){ UI.toast("لا توجد قائمة إنجازات في الخطاب لتحريرها", "err"); return; }
+          const free = document.createElement("span"); free.className = "lt-achbox lt-achfree"; free.innerHTML = el.innerHTML; el.replaceWith(free); setManual(true);
+          UI.toast("أصبحت الإنجازات نصاً قابلاً للتعديل في الخطاب. المركز المحقق يبقى بخط عريض");
+        }
+      });
+    }
     add.addEventListener("click", () => { const all = get(); all.push(Object.fromEntries((f.cols || []).map(c => [c.k, ""]))); save(all); paint(); const ins = list.querySelectorAll(".hr-ri:last-child input"); if (ins[0]) ins[0].focus(); });
     if (pull) pull.addEventListener("click", () => {
       const a = window.Assocs && (Assocs.byName ? Assocs.byName($("hrAssoc").value.trim()) : null), src = a && Array.isArray(a[f.source]) ? a[f.source].filter(rowFilled) : [];
       if (!src.length){ UI.toast(a ? "لا توجد إنجازات مسجلة في ملف هذه الجمعية" : "اختر الجمعية أولاً", "err"); return; }
-      const have = new Set(get().map(r => JSON.stringify(r))); const all = get().concat(src.map(r => ({ ...r })).filter(r => !have.has(JSON.stringify(r)))); save(all); paint();
+      const k = r => ["rank", "name", "scope"].map(x => String(r[x] ?? "").replace(/\s+/g, " ").trim()).join("|");
+      const have = new Set(get().map(k)); const add = src.map(r => ({ ...r })).filter(r => { const kk = k(r); if (have.has(kk)) return false; have.add(kk); return true; });
+      if (!add.length){ UI.toast("كل إنجازات الجمعية مدرجة بالفعل"); return; }
+      save(get().concat(add)); paint();
     });
     paint();
-    wrap.append(head, list, acts);
+    wrap.append(head, ...(opts ? [opts] : []), list, acts, ...(ach ? [pv] : []));
     return [wrap];
   }
 

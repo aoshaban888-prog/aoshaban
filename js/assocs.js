@@ -34,7 +34,7 @@
       { k: "vision", label: "الرؤية", type: "area", wide: true }, { k: "mission", label: "الرسالة", type: "area", wide: true },
       { k: "values", label: "القيم", type: "area", wide: true, ph: "قيمة في كل سطر" },
       { k: "goals", label: "الأهداف الاستراتيجية", type: "area", wide: true, rows: 4, ph: "هدف في كل سطر" },
-    ], table: { k: "awards", title: "إنجازات الجمعية وجوائزها", add: "+ إضافة إنجاز", cols: [{ k: "name", label: "اسم الجائزة", w: 2 }, { k: "rank", label: "المركز المحقق", w: 1.2 }, { k: "scope", label: "نطاق الجائزة", w: 1.4 }, { k: "year", label: "السنة", w: .7, dir: "ltr" }] } },
+    ], table: { k: "awards", title: "إنجازات الجمعية وجوائزها", add: "+ إضافة إنجاز", reorder: true, preview: "ach", cols: [{ k: "rank", label: "المركز المحقق", w: 1.3, bold: true, ph: "مثال: المركز الأول" }, { k: "name", label: "اسم الجائزة", w: 2.2, ph: "مثال: جائزة التنمية الشبابية" }, { k: "scope", label: "نطاق الجائزة", w: 1.5, ph: "مثال: على مستوى المملكة" }, { k: "year", label: "السنة (اختياري)", w: .8, dir: "ltr" }] } },
     { key: "governance", title: "الحوكمة والقيادة", fields: [
       { k: "chairman", label: "رئيس مجلس الإدارة" }, { k: "viceChairman", label: "نائب الرئيس" },
       { k: "ceo", label: "المدير التنفيذي" }, { k: "treasurer", label: "المشرف المالي" },
@@ -96,7 +96,7 @@
     if (f.type === "bank") return `<input class="input as-bank" type="text" data-p="bank" value="${esc(v)}" readonly placeholder="يتم تحديد البنك تلقائياً" tabindex="-1"><select class="select as-bank-pick" id="asBankPick" hidden aria-label="اختيار البنك يدوياً"><option value="">اختر البنك يدوياً…</option>${(window.SaBanks ? SaBanks.list() : []).filter(b => b.status === "active").map(b => `<option value="${esc(b.ar)}">${esc(b.ar)}</option>`).join("")}</select><small class="as-bank-st" id="asBankSt"></small>`;
     if (f.type === "area") return `<textarea class="input" rows="${f.rows || 2}" data-p="${path}"${ph}>${esc(v)}</textarea>`;
     if (f.type === "select") return `<select class="select" data-p="${path}"><option value=""></option>${f.options.map(o => `<option${o === v ? " selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
-    return `<input class="input" type="${f.type === "date" ? "date" : f.type === "email" ? "email" : "text"}" data-p="${path}" value="${esc(v)}"${ph}${dir}${f.req ? " required" : ""}>`;
+    return `<input class="input${f.bold ? " as-bold" : ""}" type="${f.type === "date" ? "date" : f.type === "email" ? "email" : "text"}" data-p="${path}" value="${esc(v)}"${ph}${dir}${f.req ? " required" : ""}>`;
   };
   const X = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
   function filesHtml(){
@@ -114,10 +114,24 @@
       <label class="btn small">إرفاق ملف<input type="file" id="asAttFile" multiple hidden></label></div>`;
   }
   function tableHtml(t){
-    const rows = cur[t.k] || [], cols = t.cols.map(c => (c.w || 1) + "fr").join(" ") + " 32px";
-    return `<div class="as-tbl"><span class="as-ul">${esc(t.title)}</span><div class="as-tr as-th" style="--cols:${cols}">${t.cols.map(c => `<span>${esc(c.label)}</span>`).join("")}<span></span></div>
-      ${rows.map((r, i) => `<div class="as-tr" style="--cols:${cols}">${t.cols.map(c => `<label><span class="as-cl">${esc(c.label)}</span>${input(c, (r || {})[c.k] ?? "", `${t.k}.${i}.${c.k}`)}</label>`).join("")}<button type="button" class="as-rm" data-rmrow="${t.k}.${i}" aria-label="حذف">${X}</button></div>`).join("")}
-      <button type="button" class="ini-add" data-addrow="${t.k}">${esc(t.add || "+ إضافة عضو")}</button></div>`;
+    const rows = cur[t.k] || [], cols = t.cols.map(c => (c.w || 1) + "fr").join(" ") + (t.reorder ? " 56px" : "") + " 32px";
+    return `<div class="as-tbl"><span class="as-ul">${esc(t.title)}</span><div class="as-tr as-th" style="--cols:${cols}">${t.cols.map(c => `<span>${esc(c.label)}</span>`).join("")}${t.reorder ? "<span></span>" : ""}<span></span></div>
+      ${rows.map((r, i) => `<div class="as-tr" style="--cols:${cols}">${t.cols.map(c => `<label><span class="as-cl">${esc(c.label)}</span>${input(c, (r || {})[c.k] ?? "", `${t.k}.${i}.${c.k}`)}</label>`).join("")}${t.reorder ? `<span class="as-mv"><button type="button" data-mvrow="${t.k}.${i}.-1" aria-label="تحريك للأعلى"${i ? "" : " disabled"}>↑</button><button type="button" data-mvrow="${t.k}.${i}.1" aria-label="تحريك للأسفل"${i < rows.length - 1 ? "" : " disabled"}>↓</button></span>` : ""}<button type="button" class="as-rm" data-rmrow="${t.k}.${i}" aria-label="حذف">${X}</button></div>`).join("")}
+      <button type="button" class="ini-add" data-addrow="${t.k}">${esc(t.add || "+ إضافة عضو")}</button>${t.preview === "ach" ? achPreviewHtml() : ""}</div>`;
+  }
+  /* «معاينة الإنجازات في الخطابات»: the achievements as letters will show them (js/achievements.js), updated live */
+  let achPv = { year: false, kashida: true, degree: 2 }, achPvOpen = false;
+  try { achPv = { ...achPv, ...JSON.parse(localStorage.getItem("as-ach-pv") || "{}") }; } catch {}
+  function achPreviewHtml(){
+    return `<details class="as-achpv" id="asAchPvBox"${achPvOpen ? " open" : ""}><summary>معاينة الإنجازات في الخطابات</summary>
+      <div class="as-achpv-o"><label class="s-check"><input type="checkbox" data-achpv="year"${achPv.year ? " checked" : ""}> إظهار السنة</label><label class="s-check"><input type="checkbox" data-achpv="kashida"${achPv.kashida ? " checked" : ""}> تمديد الحروف (الكشيدة)</label>
+        <label class="as-achpv-d">درجة التمديد <select class="select" data-achpv="degree"${achPv.kashida ? "" : " disabled"}><option value="1"${achPv.degree == 1 ? " selected" : ""}>خفيف</option><option value="2"${achPv.degree == 2 ? " selected" : ""}>متوازن</option><option value="3"${achPv.degree == 3 ? " selected" : ""}>واسع</option></select></label></div>
+      <div class="as-achpv-b lt-achbox" id="asAchPv"></div><p class="muted-text">هكذا تظهر في الخطاب. التمديد والتنسيق للعرض فقط، والبيانات المحفوظة تبقى كما كُتبت.</p></details>`;
+  }
+  function achPreview(){
+    const box = document.getElementById("asAchPv"); if (!box || !window.Achievements) return;
+    const h = Achievements.html(cur.awards || [], achPv);
+    box.innerHTML = h || '<span class="muted-text">لا توجد إنجازات مكتملة بعد (المركز المحقق أو اسم الجائزة)</span>';
   }
   let openG = new Set(["basic"]);
   function renderForm(){
@@ -130,6 +144,8 @@
     $("asDel").hidden = !curId || !canWrite; $("asSave").hidden = !canWrite;
     $("asRO").hidden = canWrite;
     ibanUI(false);
+    achPreview();
+    const pvBox = document.getElementById("asAchPvBox"); if (pvBox) pvBox.addEventListener("toggle", () => { achPvOpen = pvBox.open; });
   }
   function setPath(p, v){ const ks = p.split("."); if (ks.length === 1){ cur[p] = v; return; } const arr = cur[ks[0]] || (cur[ks[0]] = []); (arr[+ks[1]] ||= {})[ks[2]] = v; }
   /* البيانات المالية: the IBAN is checked and its bank found in the browser (js/sa-banks.js; nothing is sent anywhere)
@@ -171,9 +187,10 @@
     if (atEnd){ inp.value = window.SaBanks ? SaBanks.group(n) : n; }
     ibanUI(true);
   }
-  $("asForm").addEventListener("input", e => { const p = e.target.dataset.p; if (!p) return; if (p === "iban"){ onIban(e.target); mark(); return; } setPath(p, e.target.value); if (p === "name") $("asTitle").textContent = e.target.value.trim() || "جمعية جديدة"; mark(); });
+  $("asForm").addEventListener("input", e => { const p = e.target.dataset.p; if (!p) return; if (p === "iban"){ onIban(e.target); mark(); return; } setPath(p, e.target.value); if (p.startsWith("awards.")) achPreview(); if (p === "name") $("asTitle").textContent = e.target.value.trim() || "جمعية جديدة"; mark(); });
   $("asForm").addEventListener("change", e => {
     if (e.target.tagName === "SELECT" && e.target.dataset.p){ setPath(e.target.dataset.p, e.target.value); mark(); }
+    if (e.target.dataset && e.target.dataset.achpv){ const k = e.target.dataset.achpv; achPv = { ...achPv, [k]: k === "degree" ? +e.target.value : e.target.checked }; try { localStorage.setItem("as-ach-pv", JSON.stringify(achPv)); } catch {} const d = $("asForm").querySelector('[data-achpv="degree"]'); if (d) d.disabled = !achPv.kashida; achPreview(); return; }
     if (e.target.id === "asBankPick"){ cur.bank = e.target.value; cur.bankSource = e.target.value ? "manual" : ""; ibanUI(false); mark(); }
     if (e.target.id === "asLogoFile") pickLogo(e.target.files[0]);
     if (e.target.id === "asLhFile") pickLetterhead(e.target.files[0]);
@@ -183,6 +200,8 @@
     const add = e.target.closest("[data-addrow]"), rm = e.target.closest("[data-rmrow]"), rf = e.target.closest("[data-rmfile]"), cl = e.target.closest("[data-clear]");
     if (add){ (cur[add.dataset.addrow] ||= []).push({}); renderForm(); mark(); }
     if (rm){ const [k, i] = rm.dataset.rmrow.split("."); cur[k].splice(+i, 1); renderForm(); mark(); }
+    const mv = e.target.closest("[data-mvrow]");
+    if (mv){ const [k, i, d] = mv.dataset.mvrow.split("."), a = +i, b = a + +d, list = cur[k] || []; if (b >= 0 && b < list.length){ [list[a], list[b]] = [list[b], list[a]]; renderForm(); mark(); const again = $("asForm").querySelector(`[data-mvrow="${k}.${b}.${d}"]`); if (again && !again.disabled) again.focus(); } }
     if (rf){ cur.files.splice(+rf.dataset.rmfile, 1); renderForm(); mark(); }
     if (cl){ cur[cl.dataset.clear] = null; renderForm(); mark(); }
   });
