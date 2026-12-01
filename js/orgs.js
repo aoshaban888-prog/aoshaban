@@ -308,7 +308,7 @@
   }
 
   /* ---------- the association profile ---------- */
-  function openProfile(id){ pid = id; ptab = "overview"; if (location.hash !== "#/orgs/associations") location.hash = "#/orgs/associations"; drawProfile(); window.scrollTo(0, 0); }
+  function openProfile(id, tab){ pid = id; ptab = tab || "overview"; if (location.hash !== "#/orgs/associations") location.hash = "#/orgs/associations"; drawProfile(); window.scrollTo(0, 0); }
   function closeProfile(){ pid = null; drawProfile(); window.Assocs && Assocs.refresh && Assocs.refresh(); }
   function drawProfile(){
     const box = $("asProfile"); if (!box) return;

@@ -58,36 +58,7 @@
   const profileOpen = () => !!(window.Orgs && Orgs.profileId() && byId(Orgs.profileId()));
 
   /* ---------- the list ---------- */
-  function renderList(){
-    const box = $("asList"); if (!box) return;
-    $("asSignin").hidden = !!db; $("asHome").hidden = !db || !!cur || profileOpen(); $("asEditor").hidden = !cur;
-    if (window.Orgs) Orgs.redraw();
-    $("asNew").hidden = !canWrite;
-    if (!db || cur) return;
-    const q = ($("asQ").value || "").trim(), reg = $("asFRegion").value;
-    const list = items.filter(a => (!reg || a.region === reg) && (!q || [a.name, a.shortName, a.city, a.license, a.chairman, a.ceo, a.field].some(x => (x || "").includes(q))))
-      .sort((a, b) => (a.name || "").localeCompare(b.name || "", "ar"));
-    $("asCount").textContent = `${list.length} من ${items.length}`;
-    $("asEmpty").hidden = !loaded || list.length > 0;
-    $("asEmpty").textContent = items.length ? "لا توجد جمعيات تطابق البحث" : "لم تُضف أي جمعية بعد." + (canWrite ? " ابدأ بزر «جمعية جديدة»." : "");
-    box.innerHTML = "";
-    list.forEach(a => {
-      const el = document.createElement("article"); el.className = "as-card"; el.tabIndex = 0;
-      const logo = a.logo && a.logo.url;
-      const filled = FIELD_KEYS.filter(k => String(a[k] ?? "").trim()).length + ((a.board || []).length ? 1 : 0) + (logo ? 1 : 0) + (a.letterheadFile || a.lhChunks ? 1 : 0);
-      const pct = Math.round(filled / (FIELD_KEYS.length + 3) * 100);
-      el.innerHTML = `<div class="as-ch"><span class="as-logo">${logo ? `<img src="${esc(logo)}" alt="">` : `<b>${esc((a.shortName || a.name || "؟").trim()[0])}</b>`}</span><div><h3></h3><p></p></div></div>
-        <dl class="as-dl"></dl><div class="as-cf"><span class="pbar ${pct >= 70 ? "good" : "mid"}" title="اكتمال البيانات"><i style="width:${pct}%"></i></span><span>${pct}%</span></div>`;
-      el.querySelector("h3").textContent = a.name || "بدون اسم";
-      el.querySelector("p").textContent = [a.field, a.city || a.region].filter(Boolean).join(" · ") || "—";
-      const dl = el.querySelector(".as-dl");
-      [["الترخيص", a.license], ["رئيس المجلس", a.chairman], ["المدير التنفيذي", a.ceo]].filter(x => x[1]).forEach(([k, v]) => { const d = document.createElement("div"); d.innerHTML = "<dt></dt><dd></dd>"; d.firstChild.textContent = k; d.lastChild.textContent = v; dl.append(d); });
-      const go = () => window.Orgs ? Orgs.openProfile(a.id) : open(a.id);
-      el.addEventListener("click", go);
-      el.addEventListener("keydown", e => { if (e.key === "Enter" && e.target === el) go(); });
-      box.append(el);
-    });
-  }
+  /* (the list is drawn by the views below) */
 
   /* ---------- the editor ---------- */
   const input = (f, v, path) => {
@@ -302,13 +273,15 @@
       document.body.append(back, box); inp.focus();
     });
   }
-  async function remove(){
-    const a = byId(curId); if (!a || !canWrite) return;
+  async function remove(){ const a = byId(curId); if (a) return deleteAssoc(a); }
+  async function deleteAssoc(a){
+    if (!a || !canWrite) return;
     if (!(await confirmDelete(a))) return;
     try {
       for (let i = 0; i < (a.lhChunks || 0); i++) await db.collection("letterheads").doc(`${a.id}_${i}`).delete().catch(() => {});
       await db.collection("associations").doc(a.id).delete();
-      cur = null; curId = null; dirty = false; bar.clean(); renderList(); UI.toast("حُذفت الجمعية");
+      if (!curId || curId === a.id){ cur = null; curId = null; dirty = false; bar.clean(); }
+      renderList(); UI.toast("حُذفت الجمعية");
     } catch (e){ console.error("association delete failed", e && e.code); UI.toast("تعذّر الحذف", "err"); }
   }
   $("asNew").addEventListener("click", () => open(null));
@@ -326,8 +299,248 @@
   document.addEventListener("click", e => { if (!e.target.closest("#asMoreWrap")) moreMenu(false); });
   document.addEventListener("keydown", e => { if (e.key === "Escape") moreMenu(false); });
   $("asDel").addEventListener("click", () => { moreMenu(false); remove(); });
-  $("asQ").addEventListener("input", renderList);
-  $("asFRegion").addEventListener("change", renderList);
+  /* ---------- the associations page: four views of one list ----------
+     Grid (cards) · List (wide rows) · Table (columns: sort, show/hide, reorder, resize, pages, CSV for Excel) · Compact.
+     Search, filters, sort and page size are shared by every view and kept while switching. The person's choices are
+     saved in UserPrefs "assocView" (Firestore userPrefs/{email}): view, columns (order, shown, widths), sort, page size,
+     density. The data is the same `items` read from the associations collection; nothing is copied. Financial fields
+     are never table columns. */
+  const VIEWS = [["table", "الجدول", '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M3 15h18M9 4v16M15 4v16"/>'], ["grid", "البطاقات", '<rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="1.5"/>'],
+    ["list", "القائمة", '<path d="M8 6h13M8 12h13M8 18h13"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>'], ["compact", "العرض المضغوط", '<path d="M3 5h18M3 9.5h18M3 14h18M3 18.5h18"/>']];
+  const SVG = d => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const dash = v => (v == null || String(v).trim() === "" ? "—" : String(v));
+  const dt = s => { const d = new Date(s); return isNaN(d) ? "" : new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", { day: "numeric", month: "short", year: "numeric" }).format(d); };
+  // the table's columns: [key, label, value(a) for sorting/export, base?]
+  const COLS = [
+    ["idx", "#", null, true], ["logo", "الشعار", null, true], ["name", "اسم الجمعية", a => a.name || "", true], ["license", "رقم الترخيص", a => a.license || "", true],
+    ["category", "التصنيف", a => a.category || "", true], ["place", "المنطقة والمدينة", a => [a.region, a.city].filter(Boolean).join(" · "), true],
+    ["chairman", "رئيس مجلس الإدارة", a => a.chairman || "", true], ["ceo", "المدير التنفيذي", a => a.ceo || "", true], ["pct", "اكتمال البيانات", a => completion(a).pct, true],
+    ["shortName", "الاسم المختصر", a => a.shortName || ""], ["unifiedNo", "الرقم الموحد 700", a => a.unifiedNo || ""], ["founded", "تاريخ التأسيس", a => a.founded || ""],
+    ["supervisor", "جهة الإشراف", a => a.supervisor || ""], ["field", "مجال العمل", a => a.field || ""], ["email", "البريد الإلكتروني", a => a.email || ""],
+    ["phone", "رقم التواصل", a => a.mobile || a.phone || ""], ["website", "الموقع الإلكتروني", a => a.website || ""], ["updatedAt", "آخر تحديث", a => a.updatedAt || ""],
+    ["actions", "الإجراءات", null, true],
+  ];
+  const COL = Object.fromEntries(COLS.map(c => [c[0], c]));
+  const VDEF = () => ({ view: "table", cols: COLS.filter(c => c[3]).map(c => c[0]), widths: {}, sort: { k: "name", dir: 1 }, per: 25, density: "comfortable" });
+  const vpref = () => { const p = { ...VDEF(), ...((window.UserPrefs && UserPrefs.get("assocView", null)) || {}) }; p.cols = (p.cols || []).filter(k => COL[k]); if (!p.cols.includes("name")) p.cols.unshift("name"); return p; };
+  const vsave = patch => { if (window.UserPrefs) UserPrefs.set("assocView", { ...vpref(), ...patch }); };
+  let page = 1;
+
+  /* completion: the same rule as before (every field of the form, plus board members, logo and letterhead), now with
+     the missing items listed by section so they can be opened directly */
+  function completion(a){
+    const missing = [];
+    GROUPS.forEach(g => (g.fields || []).forEach(f => { if (!String(a[f.k] ?? "").trim()) missing.push({ g: g.key, gt: g.title, k: f.k, label: f.label }); }));
+    if (!(a.board || []).length) missing.push({ g: "governance", gt: "الحوكمة والقيادة", k: "board", label: "أعضاء مجلس الإدارة" });
+    if (!(a.logo && a.logo.url)) missing.push({ g: "files", gt: "الشعار والكليشة والمرفقات", k: "logo", label: "شعار الجمعية" });
+    if (!(a.letterheadFile || a.lhChunks)) missing.push({ g: "files", gt: "الشعار والكليشة والمرفقات", k: "letterhead", label: "كليشة الجمعية" });
+    const total = FIELD_KEYS.length + 3, pct = Math.round((total - missing.length) / total * 100);
+    return { pct, missing };
+  }
+  const pctHtml = (a, small) => { const c = completion(a); return `<button type="button" class="as-pct${small ? " sm" : ""}" data-pct="${esc(a.id)}" title="اكتمال البيانات: اضغط لعرض الناقص"><span class="pbar ${c.pct >= 80 ? "good" : c.pct >= 50 ? "mid" : "low"}"><i style="width:${c.pct}%"></i></span><b>${c.pct}%</b></button>`; };
+  const logoHtml = (a, cls = "") => { const l = a.logo && a.logo.url; return `<span class="as-logo ${cls}">${l ? `<img src="${esc(l)}" alt="" loading="lazy">` : `<b>${esc((a.shortName || a.name || "؟").trim()[0] || "؟")}</b>`}</span>`; };
+  const moreBtn = a => `<button type="button" class="as-act-b" data-more="${esc(a.id)}" aria-label="إجراءات ${esc(a.name || "")}" title="الإجراءات">${SVG('<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>')}</button>`;
+
+  /* ---------- search, filters, sort ---------- */
+  const norm = s => String(s ?? "").replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/[إأآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").toLowerCase();
+  function filtered(){
+    const q = norm(($("asQ").value || "").trim()), reg = $("asFRegion").value, city = $("asFCity").value, cat = $("asFCat").value, fld = $("asFField").value, fp = $("asFPct").value;
+    const p = vpref(), s = p.sort || { k: "name", dir: 1 }, col = COL[s.k], val = col && col[2] ? col[2] : (a => a.name || "");
+    return items.filter(a => (!reg || a.region === reg) && (!city || a.city === city) && (!cat || a.category === cat) && (!fld || a.field === fld)
+      && (!fp || (() => { const x = completion(a).pct; return fp === "lt50" ? x < 50 : fp === "50" ? x >= 50 && x < 80 : fp === "80" ? x >= 80 : x === 100; })())
+      && (!q || [a.name, a.shortName, a.license, a.unifiedNo, a.chairman, a.ceo, a.city, a.field].some(x => norm(x).includes(q))))
+      .sort((a, b) => { const x = val(a), y = val(b); const r = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "ar", { numeric: true }); return (r || String(a.name || "").localeCompare(String(b.name || ""), "ar")) * (s.dir || 1); });
+  }
+  // the select boxes built from the data itself (cities and fields that are actually used)
+  function fillFilters(){
+    const keep = (id, vals, all) => { const el = $(id), v = el.value; el.innerHTML = `<option value="">${all}</option>` + [...new Set(vals.filter(Boolean))].sort((a, b) => a.localeCompare(b, "ar")).map(x => `<option>${esc(x)}</option>`).join(""); el.value = [...el.options].some(o => o.value === v) ? v : ""; };
+    keep("asFCity", items.map(a => a.city), "كل المدن"); keep("asFField", items.map(a => a.field), "كل المجالات");
+    keep("asFCat", [...(GROUPS[0].fields.find(f => f.k === "category").options || []), ...items.map(a => a.category)], "كل التصنيفات");
+  }
+
+  /* ---------- the four views ---------- */
+  function viewGrid(list){
+    return `<div class="as-grid-v">${list.map(a => `<article class="as-card2" data-open="${esc(a.id)}" tabindex="0">
+      <div class="as-c2h">${logoHtml(a)}<div class="as-c2t"><h3>${esc(a.name || "بدون اسم")}</h3><p>${esc(dash(a.field))}</p></div>${moreBtn(a)}</div>
+      <dl class="as-c2d"><div><dt>المدينة والمنطقة</dt><dd>${esc(dash([a.city, a.region].filter(Boolean).join(" · ")))}</dd></div><div><dt>رقم الترخيص</dt><dd dir="ltr">${esc(dash(a.license))}</dd></div>
+        <div><dt>رئيس المجلس</dt><dd>${esc(dash(a.chairman))}</dd></div><div><dt>المدير التنفيذي</dt><dd>${esc(dash(a.ceo))}</dd></div></dl>
+      <div class="as-c2f">${pctHtml(a)}</div></article>`).join("")}</div>`;
+  }
+  function viewList(list){
+    return `<div class="as-list-v">${list.map(a => `<article class="as-row" data-open="${esc(a.id)}" tabindex="0">${logoHtml(a)}
+      <div class="as-row-n"><b>${esc(a.name || "بدون اسم")}</b><small>${esc(dash([a.city, a.region].filter(Boolean).join(" · ")))} · ${esc(dash(a.field))}</small></div>
+      <div class="as-row-m"><span><i>الترخيص</i><bdi>${esc(dash(a.license))}</bdi></span><span><i>المدير التنفيذي</i>${esc(dash(a.ceo))}</span></div>
+      ${pctHtml(a)}<button type="button" class="btn small" data-open-btn="${esc(a.id)}">فتح الملف</button>${moreBtn(a)}</article>`).join("")}</div>`;
+  }
+  function viewCompact(list){
+    return `<div class="as-compact-v">${list.map(a => `<div class="as-crow" data-open="${esc(a.id)}" tabindex="0">${logoHtml(a, "xs")}<b>${esc(a.name || "بدون اسم")}</b><bdi class="as-cl">${esc(dash(a.license))}</bdi><span class="as-cc">${esc(dash(a.city))}</span>${pctHtml(a, true)}<button type="button" class="linkbtn" data-open-btn="${esc(a.id)}">فتح</button></div>`).join("")}</div>`;
+  }
+  function cellHtml(k, a, i){
+    switch (k){
+      case "idx": return `<td class="as-td-idx">${i}</td>`;
+      case "logo": return `<td class="as-td-logo">${logoHtml(a, "xs")}</td>`;
+      case "name": return `<td class="as-td-name"><button type="button" class="as-name-b" data-open-btn="${esc(a.id)}">${esc(a.name || "بدون اسم")}</button></td>`;
+      case "pct": return `<td>${pctHtml(a, true)}</td>`;
+      case "actions": return `<td class="as-td-act">${moreBtn(a)}</td>`;
+      case "founded": case "updatedAt": return `<td>${esc(dash(dt(COL[k][2](a))))}</td>`;
+      case "license": case "unifiedNo": case "phone": case "email": case "website": return `<td><bdi>${esc(dash(COL[k][2](a)))}</bdi></td>`;
+      default: return `<td>${esc(dash(COL[k][2](a)))}</td>`;
+    }
+  }
+  function viewTable(list, start){
+    const p = vpref(), s = p.sort || {}, cols = p.cols;
+    const th = k => { const c = COL[k], sortable = !!c[2], w = p.widths[k]; return `<th data-col="${k}" draggable="true"${w ? ` style="width:${w}px"` : ""}${sortable ? ` aria-sort="${s.k === k ? (s.dir > 0 ? "ascending" : "descending") : "none"}"` : ""}>${sortable ? `<button type="button" class="as-th-b" data-sort="${k}">${esc(c[1])}<i>${s.k === k ? (s.dir > 0 ? "▲" : "▼") : ""}</i></button>` : `<span>${esc(c[1])}</span>`}<span class="as-rsz" data-rsz="${k}" aria-hidden="true"></span></th>`; };
+    return `<div class="as-tbl-wrap"><table class="as-table${p.density === "compact" ? " dense" : ""}"><colgroup>${cols.map(k => `<col${p.widths[k] ? ` style="width:${p.widths[k]}px"` : ""}>`).join("")}</colgroup><thead><tr>${cols.map(th).join("")}</tr></thead>
+      <tbody>${list.map((a, i) => `<tr data-row="${esc(a.id)}">${cols.map(k => cellHtml(k, a, start + i + 1)).join("")}</tr>`).join("")}</tbody></table></div>`;
+  }
+  function pager(total){
+    const p = vpref(), pages = Math.max(1, Math.ceil(total / p.per)); if (page > pages) page = pages;
+    return `<div class="as-pager"><label>عدد السجلات <select class="select" id="asPer">${[10, 25, 50, 100].map(n => `<option${n === p.per ? " selected" : ""}>${n}</option>`).join("")}</select></label>
+      ${pages > 1 ? `<span class="as-pg"><button type="button" class="as-pg-b" data-pg="${page - 1}"${page <= 1 ? " disabled" : ""} aria-label="السابق">‹</button><b>${page} / ${pages}</b><button type="button" class="as-pg-b" data-pg="${page + 1}"${page >= pages ? " disabled" : ""} aria-label="التالي">›</button></span>` : ""}</div>`;
+  }
+  function renderList(){
+    const box = $("asList"); if (!box) return;
+    $("asSignin").hidden = !!db; $("asHome").hidden = !db || !!cur || profileOpen(); $("asEditor").hidden = !cur;
+    if (window.Orgs) Orgs.redraw();
+    $("asNew").hidden = !canWrite;
+    if (!db || cur) return;
+    fillFilters();
+    const p = vpref(), list = filtered(), per = p.per || 25, pages = Math.max(1, Math.ceil(list.length / per)); if (page > pages) page = pages;
+    const start = (page - 1) * per, slice = list.slice(start, start + per);
+    $("asCount").textContent = `${list.length} من ${items.length}`;
+    $("asViews").querySelectorAll("[data-view]").forEach(b => b.setAttribute("aria-checked", String(b.dataset.view === p.view)));
+    $("asColsBtn").hidden = p.view !== "table";
+    $("asSort").value = `${p.sort.k}:${p.sort.dir}`; if (!$("asSort").value) $("asSort").value = "name:1";
+    $("asEmpty").hidden = !loaded || list.length > 0;
+    $("asEmpty").textContent = items.length ? "لا توجد جمعيات تطابق البحث" : "لم تُضف أي جمعية بعد." + (canWrite ? " ابدأ بزر «جمعية جديدة»." : "");
+    box.className = "as-views-box v-" + p.view;
+    box.innerHTML = list.length ? ({ grid: viewGrid, list: viewList, compact: viewCompact, table: l => viewTable(l, start) }[p.view] || viewTable)(slice, start) + pager(list.length) : "";
+  }
+  $("asList").className = "as-views-box";
+
+  /* ---------- the actions menu (only what exists, by permission) ---------- */
+  function copyBasic(a){
+    const lines = [["اسم الجمعية", a.name], ["رقم الترخيص", a.license], ["الرقم الموحد", a.unifiedNo], ["جهة الإشراف", a.supervisor], ["المنطقة", a.region], ["المدينة", a.city], ["الهاتف", a.phone || a.mobile], ["البريد الإلكتروني", a.email], ["الموقع الإلكتروني", a.website]].filter(x => String(x[1] || "").trim()).map(([k, v]) => `${k}: ${v}`).join("\n");
+    (navigator.clipboard ? navigator.clipboard.writeText(lines) : Promise.reject()).then(() => UI.toast("نُسخت البيانات الأساسية")).catch(() => UI.toast("تعذّر النسخ", "err"));
+  }
+  let menuEl = null;
+  const closeMenu = () => { if (menuEl){ menuEl.remove(); menuEl = null; } };
+  function actionMenu(btn, a){
+    closeMenu();
+    const hr = !!window.HRLetters && Dash_can("#/hr/letters");
+    const acts = [["profile", "عرض ملف الجمعية"], ...(canWrite ? [["edit", "تعديل بيانات الجمعية"]] : []), ...(window.Orgs ? [["docs", "الوثائق المرتبطة"]] : []),
+      ...(hr ? [["letters", "الخطابات المرتبطة"], ["newLetter", "إنشاء خطاب جديد للجمعية"]] : []), ["copy", "نسخ البيانات الأساسية"], ...(canWrite ? [["del", "حذف الجمعية"]] : [])];
+    menuEl = document.createElement("div"); menuEl.className = "as-amenu"; menuEl.setAttribute("role", "menu");
+    menuEl.innerHTML = acts.map(([k, l]) => `<button type="button" role="menuitem" data-act="${k}"${k === "del" ? ' class="danger-text"' : ""}>${esc(l)}</button>`).join("");
+    document.body.append(menuEl);
+    const r = btn.getBoundingClientRect(), mw = menuEl.offsetWidth, mh = menuEl.offsetHeight;
+    menuEl.style.top = Math.min(innerHeight - mh - 8, r.bottom + 4) + "px";
+    menuEl.style.left = Math.max(8, Math.min(innerWidth - mw - 8, (document.documentElement.dir === "rtl" ? r.left : r.right - mw))) + "px";
+    menuEl.addEventListener("click", e => { const b = e.target.closest("[data-act]"); if (!b) return; const k = b.dataset.act; closeMenu();
+      if (k === "profile") (window.Orgs ? Orgs.openProfile(a.id) : open(a.id));
+      else if (k === "edit") open(a.id);
+      else if (k === "docs") Orgs.openProfile(a.id, "docs");
+      else if (k === "letters") HRLetters.logFor(a.name || "");
+      else if (k === "newLetter") HRLetters.newFor(a.name || "");
+      else if (k === "copy") copyBasic(a);
+      else if (k === "del") deleteAssoc(a);
+    });
+    menuEl.querySelector("button").focus();
+  }
+  const Dash_can = h => { const el = document.querySelector(`.nav a[href="${h}"]`); return !el || !el.classList.contains("sec-off"); };
+  document.addEventListener("click", e => { if (menuEl && !e.target.closest(".as-amenu") && !e.target.closest("[data-more]")) closeMenu(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape"){ closeMenu(); closePct(); } });
+  window.addEventListener("scroll", closeMenu, { passive: true });
+
+  /* ---------- the missing items behind a completion bar ---------- */
+  let pctEl = null;
+  const closePct = () => { if (pctEl){ pctEl.remove(); pctEl = null; } };
+  function showMissing(btn, a){
+    closePct(); const c = completion(a);
+    const by = {}; c.missing.forEach(m => (by[m.g] ||= { t: m.gt, list: [] }).list.push(m));
+    pctEl = document.createElement("div"); pctEl.className = "as-pctpop"; pctEl.setAttribute("role", "dialog"); pctEl.setAttribute("aria-label", "البيانات الناقصة");
+    pctEl.innerHTML = `<div class="as-pctpop-h"><b>اكتمال البيانات ${c.pct}%</b><button type="button" class="as-x" data-x aria-label="إغلاق">×</button></div>` + (c.missing.length ? Object.entries(by).map(([g, x]) => `<div class="as-pctpop-g"><span>${esc(x.t)}</span>${x.list.map(m => `<button type="button" data-goto="${esc(g)}" data-k="${esc(m.k)}"${canWrite ? "" : " disabled"}>${esc(m.label)}</button>`).join("")}</div>`).join("") : `<p>البيانات مكتملة</p>`)
+      + (canWrite && c.missing.length ? `<p class="muted-text">اضغط خانة لفتحها في نموذج التعديل</p>` : "");
+    document.body.append(pctEl);
+    const r = btn.getBoundingClientRect(), w = pctEl.offsetWidth, h = pctEl.offsetHeight;
+    pctEl.style.top = (r.bottom + 6 + h > innerHeight ? Math.max(8, r.top - h - 6) : r.bottom + 6) + "px";
+    pctEl.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + "px";
+    pctEl.addEventListener("click", async e => {
+      if (e.target.closest("[data-x]")){ closePct(); return; }
+      const g = e.target.closest("[data-goto]"); if (!g || g.disabled) return; closePct();
+      await open(a.id); if (!cur || cur.name === undefined) return;
+      openG = new Set([g.dataset.goto]); renderForm();
+      const el = $("asForm").querySelector(`[data-p="${CSS.escape(g.dataset.k)}"]`) || $("asForm").querySelector(`[data-g="${CSS.escape(g.dataset.goto)}"]`);
+      if (el){ el.scrollIntoView({ block: "center" }); if (el.focus) el.focus(); }
+    });
+  }
+  document.addEventListener("click", e => { if (pctEl && !e.target.closest(".as-pctpop") && !e.target.closest("[data-pct]")) closePct(); });
+
+  /* ---------- toolbar and list events ---------- */
+  ["asQ"].forEach(id => $(id).addEventListener("input", () => { page = 1; renderList(); }));
+  ["asFRegion", "asFCity", "asFCat", "asFField", "asFPct"].forEach(id => $(id).addEventListener("change", () => { page = 1; renderList(); }));
+  $("asSort").addEventListener("change", e => { const [k, d] = e.target.value.split(":"); vsave({ sort: { k, dir: +d } }); renderList(); });
+  $("asViews").addEventListener("click", e => { const b = e.target.closest("[data-view]"); if (!b) return; vsave({ view: b.dataset.view }); renderList(); });
+  $("asReset").addEventListener("click", () => { if (window.UserPrefs) UserPrefs.set("assocView", VDEF()); page = 1; renderList(); UI.toast("استُعيد العرض الافتراضي"); });
+  $("asList").addEventListener("click", e => {
+    const more = e.target.closest("[data-more]"); if (more){ e.stopPropagation(); const a = byId(more.dataset.more); if (a) actionMenu(more, a); return; }
+    const pc = e.target.closest("[data-pct]"); if (pc){ e.stopPropagation(); const a = byId(pc.dataset.pct); if (a) showMissing(pc, a); return; }
+    const so = e.target.closest("[data-sort]"); if (so){ const s = vpref().sort; vsave({ sort: { k: so.dataset.sort, dir: s.k === so.dataset.sort ? -s.dir : 1 } }); renderList(); return; }
+    const pg = e.target.closest("[data-pg]"); if (pg && !pg.disabled){ page = +pg.dataset.pg; renderList(); $("asTools").scrollIntoView({ block: "start", behavior: "smooth" }); return; }
+    if (e.target.closest(".as-rsz")) return;
+    const ob = e.target.closest("[data-open-btn]") || (!e.target.closest("button,a,select,input") && e.target.closest("[data-open]"));
+    if (ob){ const id = ob.dataset.openBtn || ob.dataset.open; window.Orgs ? Orgs.openProfile(id) : open(id); }
+  });
+  $("asList").addEventListener("keydown", e => { const o = e.target.closest("[data-open]"); if (o && e.key === "Enter" && e.target === o) window.Orgs ? Orgs.openProfile(o.dataset.open) : open(o.dataset.open); });
+  $("asList").addEventListener("change", e => { if (e.target.id === "asPer"){ vsave({ per: +e.target.value }); page = 1; renderList(); } });
+  // table: drag a header to reorder, drag its edge to resize
+  let dragCol = null;
+  $("asList").addEventListener("dragstart", e => { const th = e.target.closest("th[data-col]"); if (!th) return; dragCol = th.dataset.col; e.dataTransfer.effectAllowed = "move"; try { e.dataTransfer.setData("text/plain", dragCol); } catch {} });
+  $("asList").addEventListener("dragover", e => { if (dragCol && e.target.closest("th[data-col]")) e.preventDefault(); });
+  $("asList").addEventListener("drop", e => { const th = e.target.closest("th[data-col]"); if (!dragCol || !th || th.dataset.col === dragCol) return; e.preventDefault(); const cols = vpref().cols.filter(k => k !== dragCol); cols.splice(cols.indexOf(th.dataset.col), 0, dragCol); dragCol = null; vsave({ cols }); renderList(); });
+  $("asList").addEventListener("pointerdown", e => {
+    const h = e.target.closest("[data-rsz]"); if (!h) return; e.preventDefault(); e.stopPropagation();
+    const th = h.closest("th"), k = h.dataset.rsz, x0 = e.clientX, w0 = th.offsetWidth, rtl = document.documentElement.dir === "rtl";
+    const col = th.closest("table").querySelectorAll("col")[[...th.parentElement.children].indexOf(th)];
+    const move = ev => { const w = Math.max(48, Math.min(480, w0 + (rtl ? x0 - ev.clientX : ev.clientX - x0))); th.style.width = w + "px"; if (col) col.style.width = w + "px"; };
+    const up = () => { document.removeEventListener("pointermove", move); document.removeEventListener("pointerup", up); vsave({ widths: { ...vpref().widths, [k]: th.offsetWidth } }); };
+    document.addEventListener("pointermove", move); document.addEventListener("pointerup", up);
+  });
+  // the columns panel: show / hide, order, density, widths reset, export
+  function colsPanel(){
+    const p = vpref(), order = [...p.cols, ...COLS.map(c => c[0]).filter(k => !p.cols.includes(k))];
+    const back = document.createElement("div"); back.className = "ui-scrim";
+    const box = document.createElement("div"); box.className = "ui-dialog as-colsdlg"; box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-label", "تخصيص الأعمدة");
+    const paint = () => { const q = vpref(), ord = [...q.cols, ...COLS.map(c => c[0]).filter(k => !q.cols.includes(k))];
+      box.innerHTML = `<h2>تخصيص الأعمدة</h2><p class="muted-text">البيانات المالية لا تظهر كأعمدة. اسحب رأس العمود في الجدول لإعادة ترتيبه، أو اسحب حافته لتغيير عرضه.</p>
+        <ul class="as-collist">${ord.map((k, i) => `<li><label class="s-check"><input type="checkbox" data-c="${k}"${q.cols.includes(k) ? " checked" : ""}${k === "name" ? " disabled" : ""}> ${esc(COL[k][1])}</label><span><button type="button" data-cm="${k}:-1"${i ? "" : " disabled"} aria-label="أعلى">↑</button><button type="button" data-cm="${k}:1"${i < ord.length - 1 ? "" : " disabled"} aria-label="أسفل">↓</button></span></li>`).join("")}</ul>
+        <div class="as-colopt"><label>كثافة الجدول <select class="select" data-dens><option value="comfortable"${q.density !== "compact" ? " selected" : ""}>مريح</option><option value="compact"${q.density === "compact" ? " selected" : ""}>مضغوط</option></select></label><button type="button" class="linkbtn" data-wreset>إعادة عرض الأعمدة</button><button type="button" class="linkbtn" data-csv>تصدير الجدول إلى Excel (CSV)</button></div>
+        <div class="ui-actions"><button type="button" class="btn primary" data-x>تم</button></div>`; };
+    paint(); document.body.append(back, box);
+    const close = () => { back.remove(); box.remove(); renderList(); };
+    back.addEventListener("click", close);
+    box.addEventListener("change", e => { const c = e.target.dataset.c; if (c){ const q = vpref(), ord = [...q.cols, ...COLS.map(x => x[0]).filter(k => !q.cols.includes(k))]; const on = new Set(q.cols); e.target.checked ? on.add(c) : on.delete(c); vsave({ cols: ord.filter(k => on.has(k)) }); renderList(); }
+      if (e.target.dataset.dens !== undefined){ vsave({ density: e.target.value }); renderList(); } });
+    box.addEventListener("click", e => {
+      if (e.target.closest("[data-x]")) return close();
+      const m = e.target.closest("[data-cm]"); if (m){ const [k, d] = m.dataset.cm.split(":"); const q = vpref(), ord = [...q.cols, ...COLS.map(x => x[0]).filter(x => !q.cols.includes(x))], i = ord.indexOf(k), j = i + +d; if (j < 0 || j >= ord.length) return; [ord[i], ord[j]] = [ord[j], ord[i]]; vsave({ cols: ord.filter(x => q.cols.includes(x)) }); paint(); renderList(); return; }
+      if (e.target.closest("[data-wreset]")){ vsave({ widths: {} }); renderList(); UI.toast("أُعيد عرض الأعمدة"); return; }
+      if (e.target.closest("[data-csv]")) exportCsv();
+    });
+  }
+  $("asColsBtn").addEventListener("click", colsPanel);
+  // CSV (opens in Excel, Arabic kept): the shown columns of the filtered list, no financial fields
+  function exportCsv(){
+    const p = vpref(), cols = p.cols.filter(k => COL[k][2] || k === "idx"), list = filtered();
+    const cell = v => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const rows = [cols.map(k => cell(COL[k][1])).join(","), ...list.map((a, i) => cols.map(k => cell(k === "idx" ? i + 1 : k === "pct" ? completion(a).pct + "%" : COL[k][2](a))).join(","))];
+    const blob = new Blob(["﻿" + rows.join("\r\n")], { type: "text/csv;charset=utf-8" });
+    const l = document.createElement("a"); l.href = URL.createObjectURL(blob); l.download = "الجمعيات.csv"; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 2000);
+    UI.toast(`صُدّرت ${list.length} جمعية`);
+  }
+  window.addEventListener("app:prefs", () => { if (!cur && db && !$("asHome").hidden) renderList(); });
+
+
   GROUPS[0].fields.find(f => f.k === "region").options.forEach(r => $("asFRegion").append(new Option(r, r)));
 
   function connect({ db: d, user }){

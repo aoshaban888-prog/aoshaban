@@ -1543,6 +1543,9 @@ ${HELLO}
   /* ---------- API for js/requests.js ---------- */
   let canIssue = true, submitOn = false;
   window.HRLetters = {
+    // from إدارة الجمعيات: the letters issued for an association, and a new letter already set to it
+    logFor(name){ location.hash = "#/hr/letters"; setTimeout(() => { setTab("log"); fillLogFilters(); const f = $("hrFAssoc"); if ([...f.options].some(x => x.value === name)){ f.value = name; $("hrLogQ").value = ""; } else { f.value = ""; $("hrLogQ").value = name; } renderLog(); }, 60); },
+    newFor(name){ location.hash = "#/hr/letters"; setTimeout(() => { setTab("new"); $("hrAssoc").value = name; $("hrAssoc").dispatchEvent(new Event("input", { bubbles: true })); $("hrAssoc").dispatchEvent(new Event("change", { bubbles: true })); }, 60); },
     snapshot(){ const L = draft(); L.employee = L.fields["اسم الموظف"] || ""; L.parts = grab(); return L; },
     clear(){ setEditing(null); Object.keys(values).forEach(k => delete values[k]); setManual(false); renderFields(); renderPaper(true); msg(""); },
     open: (l, opts) => openLetter(l, { force: true, ...(opts || {}) }),
