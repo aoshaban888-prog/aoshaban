@@ -162,7 +162,7 @@
         <label class="ig-f"><span>الحالة</span><select class="select" data-k="status">${Object.entries(MEET_ST).map(([k, [l]]) => `<option value="${k}"${k === m.status ? " selected" : ""}>${l}</option>`).join("")}</select></label>
         <label class="ig-f"><span>التاريخ</span><input class="input" type="date" data-k="date" value="${esc(m.date || "")}"></label>
         <label class="ig-f"><span>وقت البداية</span><input class="input" type="time" data-k="time" value="${esc(m.time || "")}"></label>
-        <label class="ig-f"><span>وقت الانتهاء</span><input class="input" type="time" data-k="endTime" value="${esc(m.endTime || "")}"></label>
+        <label class="ig-f"><span>وقت الانتهاء</span><input class="input" type="time" data-k="endTime" value="${esc(m.endTime || "")}"><small class="og-hnote" id="mtEndChk"${m.endTime && m.time && m.endTime <= m.time ? "" : " hidden"}>وقت الانتهاء يجب أن يكون بعد وقت البداية</small></label>
         <label class="ig-f"><span>ترتيب الدورة <i>(في محضر مجلس الإدارة)</i></span><input class="input" data-k="session" value="${esc(m.session || "")}" placeholder="الأولى"></label>
         <label class="ig-f as-wide"><span>المكان أو رابط الاجتماع</span><input class="input" data-k="place" value="${esc(m.place || "")}"></label>
       </div>`)}
@@ -170,10 +170,11 @@
       ${sec("agenda", "جدول الأعمال", `<label class="ig-f"><span>بند في كل سطر</span><textarea class="input" rows="4" data-k="agenda">${esc(m.agenda || "")}</textarea></label>`)}
       ${sec("minutes", "المحضر والمناقشات", `<textarea class="input" rows="7" data-k="minutes" aria-label="المحضر والمناقشات">${esc(m.minutes || "")}</textarea>`)}
       ${sec("dec", "القرارات والتوصيات", `<p class="muted-text">حوّل كل قرار إلى مهمة لها مسؤول وموعد، وتتحدث حالته من المهمة.</p>
+        <datalist id="mtTopics">${lines(m.agenda).map(x => `<option value="${esc(x)}">`).join("")}</datalist>
         <datalist id="mtPeople">${people.map(p => `<option value="${esc(p.email)}">${esc(p.name || "")}</option>`).join("")}</datalist>
         <div class="og-decs">${(m.decisions || []).map((d, i) => { const [sl, sc] = decisionState(d); return `<div class="og-dec" data-i="${i}">
           <span class="og-dn">${i + 1}</span>
-          <input class="input og-dtopic" data-d="topic" placeholder="المحور" value="${esc(d.topic || "")}" aria-label="المحور">
+          <input class="input og-dtopic" data-d="topic" list="mtTopics" placeholder="المحور (من جدول الأعمال)" value="${esc(d.topic || "")}" aria-label="المحور">
           <textarea class="input" rows="2" data-d="text" placeholder="نص القرار">${esc(d.text || "")}</textarea>
           <input class="input" data-d="owner" list="mtPeople" placeholder="المسؤول" value="${esc(d.owner || "")}">
           <input class="input" type="date" data-d="due" value="${esc(d.due || "")}" aria-label="موعد التنفيذ">
@@ -198,7 +199,7 @@
       // the attendance as it was on the day (names, roles, term, statuses) and its counts
       headId: m.headId || "", ...docSnap(m),
       attendance: m.attendance && window.MeetAtt ? { ...MeetAtt.clean(m.attendance), result: MeetAtt.result(m.attendance, window.Assocs && Assocs.byId(m.assocId), m.type) } : (m.attendance || null),
-      decisions: (m.decisions || []).filter(d => (d.text || "").trim() || d.taskId).map(d => ({ id: d.id || uid("q"), topic: (d.topic || "").trim(), text: (d.text || "").trim(), owner: (d.owner || "").trim(), due: d.due || null, taskId: d.taskId || null, done: !!d.done })),
+      decisions: (m.decisions || []).filter(d => (d.text || "").trim() || (d.topic || "").trim() || d.taskId).map(d => ({ id: d.id || uid("q"), topic: (d.topic || "").trim(), text: (d.text || "").trim(), owner: (d.owner || "").trim(), due: d.due || null, taskId: d.taskId || null, done: !!d.done })),
       updatedAt: now, updatedBy: me };
     try {
       if (mt.id) await db.collection("meetings").doc(mt.id).set(data, { merge: true });
@@ -245,6 +246,7 @@
       ${others.length ? `<optgroup label="كليشات أخرى">${others.map(h => opt(h.id, h.name)).join("")}</optgroup>` : ""}
       ${known ? "" : opt(cur, "كليشة لم تعد موجودة")}${opt("none", "الطباعة دون كليشة")}</select>${note}</label>`;
   }
+  function endCheck(){ const n = $("mtEndChk"); if (n && mt) n.hidden = !(mt.data.endTime && mt.data.time && mt.data.endTime <= mt.data.time); }
   function refreshHead(){ const f = $("mtHeadF"); if (f && mt){ const t = document.createElement("template"); t.innerHTML = headField(mt.data); f.replaceWith(t.content.firstElementChild); } }
   // at approval: which letterhead, which version and which margins (later changes to the letterhead are noticed)
   function docSnap(m){
@@ -259,6 +261,19 @@
   const nz = s => String(s ?? "").trim();
   const lines = s => String(s || "").split("\n").map(x => x.trim()).filter(Boolean);
   const tm = t => (t && window.NasaqTimePicker ? NasaqTimePicker.format(t).replace(/[⁦-⁩]/g, "") : t || "");
+  // the topics (المحاور) and their decisions: the agenda items in order, each with the decisions whose topic is that item (by its text,
+  // spacing and spelling aside), then decisions on a topic that is not in the agenda; nothing depends on the position in the list.
+  // Decisions saved before topics existed: paired with the agenda item at the same place only when there are as many of each.
+  function topicRows(m, ag){
+    const k = s => nz(s).replace(/\s+/g, " ").replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي");
+    const decs = (m.decisions || []).filter(x => nz(x.text) || nz(x.topic)), used = new Set();
+    const old = decs.length === ag.length && decs.every(x => !nz(x.topic));
+    const who = x => (x.owner && T() && T().personName ? T().personName(x.owner) : x.owner || "");
+    const row = (topic, ds) => ({ "المحور": topic, "القرار": ds.map(x => nz(x.text)).filter(Boolean).join("\n"), "المسؤول": [...new Set(ds.map(who).filter(Boolean))].join("، "), "الموعد": ds.map(x => isDay(x.due) ? fmtG(x.due) : "").filter(Boolean).join("، ") });
+    const rows = ag.map((item, i) => { const ds = decs.filter((x, j) => !used.has(j) && (old ? j === i : k(x.topic) === k(item))); ds.forEach(x => used.add(decs.indexOf(x))); return row(item, ds); });
+    decs.forEach((x, j) => { if (!used.has(j)) rows.push(row(nz(x.topic), [x])); });
+    return rows;
+  }
   // the data a minutes template can use (js/minutes-tpl.js lists them)
   function minutesCtx(m, a){
     const d = isDay(m.date) ? new Date(m.date + "T12:00:00") : null;
@@ -276,11 +291,12 @@
         "السنة": d ? String(d.getFullYear()) : "", "السنة_الهجرية": hg("year"), "رقم_الاجتماع": m.number || "", "نوع_الاجتماع": m.type || "", "ترتيب_الدورة": nz(m.session) || "الأولى",
         "اسم_الجمعية": a ? a.name || "" : "", "مقر_الجمعية": a ? a.name || "" : "", "مكان_الاجتماع": m.place || "", "وقت_البداية": t12(m.time), "وقت_النهاية": t12(m.endTime),
         "رئيس_المجلس": chair ? chair.name : (a && a.chairman) || "", "عدد_المؤهلين": st ? String(st.total) : "", "عدد_الحاضرين": st ? String(st.present) : "", "عدد_المعتذرين": st ? String(st.excused) : "", "عدد_الغائبين": st ? String(st.absent) : "",
+        "ارتفاع_صف_التوقيع": (n => n <= 6 ? "25mm" : n <= 8 ? "22mm" : "20mm")(Math.max(5, att ? by("present").length : lines(m.attendees).length)),
         "نسبة_الحضور": st ? st.pct + "%" : "", "حالة_النصاب": q ? { met: "مكتمل", notmet: "غير مكتمل", review: "يحتاج إلى مراجعة" }[q.state] : "", "المحضر_والمناقشات": m.minutes || "" },
       lists: {
         "الحاضرون": att ? by("present").map(row) : lines(m.attendees).map(n => ({ "الاسم": n })), "المعتذرون": att ? by("excused").map(row) : lines(m.absent).map(n => ({ "الاسم": n })), "الغائبون": by("absent").map(row),
         "المدعوون": ((att && att.guests) || []).filter(g => g.status !== "absent" && g.status !== "excused").map(g => ({ "الاسم": g.name, "الصفة": g.role, "الجهة": g.org, "المنصب": g.role })),
-        "القرارات": (m.decisions || []).filter(x => nz(x.text)).map((x, i) => ({ "المحور": nz(x.topic) || ag[i] || "", "القرار": x.text, "المسؤول": x.owner && T() && T().personName ? T().personName(x.owner) : x.owner || "", "الموعد": isDay(x.due) ? fmtG(x.due) : "" })),
+        "القرارات": topicRows(m, ag),
         "بنود_الأعمال": ag.map(x => ({ "البند": x })), "فقرات_المحضر": lines(m.minutes).map(x => ({ "النص": x })),
       },
     };
@@ -314,8 +330,13 @@
     const MT = window.MinutesTpl, stored = m.id ? meets.find(x => x.id === m.id) : null;
     const tpl = tplOverride || (MT ? MT.forMeeting(m, stored) : null);
     let out = html, cls = "";
-    if (tpl && MT){ out = MT.render(tpl, { ...minutesCtx(m, a), generic: html }); cls = MT.ensureCss(tpl); }
-    return { head, html: out, cls, tpl, plainHead, notes, L: { date: m.date, ref: m.number || "—", fields: { "الجهة الموجه لها": title } } };
+    if (tpl && MT){
+      const cx = { ...minutesCtx(m, a), generic: html }; out = MT.render(tpl, cx); cls = MT.ensureCss(tpl);
+      const LBL = { "القرارات": "المحاور والقرارات", "الحاضرون": "الأعضاء الحاضرين" };
+      (cx.overflow || []).filter((x, i, arr) => arr.findIndex(y => y.list === x.list) === i).forEach(x => notes.push(`عدد ${LBL[x.list] || x.list} (${x.n}) أكثر من صفوف النموذج (${x.min})، فأُضيفت صفوف في الجدول دون حذف شيء.`));
+      if (/\{\{\s*وقت_النهاية\s*\}\}/.test(tpl.body || "")){ if (!m.endTime) notes.push("لم يُحدَّد وقت انتهاء الاجتماع."); else if (m.time && m.endTime <= m.time) notes.push("وقت انتهاء الاجتماع يساوي وقت البداية أو يسبقه؛ راجعه."); }
+    }
+    return { head, html: out, cls, tpl, maxPages: tpl && tpl.pages ? tpl.pages : 0, plainHead, notes, L: { date: m.date, ref: m.number || "—", fields: { "الجهة الموجه لها": title } } };
   }
   const docName = m => `محضر ${m.type || "اجتماع"}${m.number ? " " + String(m.number).replace("/", "-") : ""}${isDay(m.date) ? " " + m.date : ""}`;
   // from the form as it is now (unsaved changes included): nothing is saved or approved by previewing, printing or saving a PDF
@@ -506,7 +527,9 @@
   document.addEventListener("input", e => {
     if (!mt || !e.target.closest("#mtView")) return;
     const k = e.target.dataset.k, dk = e.target.dataset.d;
-    if (k){ mt.data[k] = e.target.value; markM(); if (k === "assocId"){ delete mt.data.headId; refreshHead(); } }
+    if (k){ mt.data[k] = e.target.value; markM(); if (k === "assocId"){ delete mt.data.headId; refreshHead(); }
+      if (k === "agenda"){ const dl = $("mtTopics"); if (dl) dl.innerHTML = lines(e.target.value).map(x => `<option value="${esc(x)}">`).join(""); }
+      if (k === "time" || k === "endTime") endCheck(); }
     if (dk){ const i = +e.target.closest(".og-dec").dataset.i; mt.data.decisions[i][dk] = e.target.value; markM(); }
   });
   document.addEventListener("change", async e => {

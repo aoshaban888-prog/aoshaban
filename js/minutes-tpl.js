@@ -17,34 +17,40 @@
 
   /* ---------- built-in templates ---------- */
   // «نموذج محضر مجلس إدارة مفرغ»: the official form, as given (texts, tables, order, the signature page)
-  const BOARD_BODY = `<div class="mt-daterow"><span><b>اليوم :</b> {{اليوم}}</span><span><b>التاريخ :</b> {{التاريخ_الهجري}}</span><span><b>الموافق :</b> {{التاريخ_الميلادي}}</span></div>
+  const BOARD_BODY = `<div class="mt-daterow"><span><b>اليوم :</b> <i>{{اليوم}}</i></span><span><b>التاريخ :</b> <i>{{التاريخ_الهجري}}</i></span><span><b>الموافق :</b> <i>{{التاريخ_الميلادي}}</i></span></div>
 <h1 class="mt-title">محضر اجتماع مجلس الإدارة رقم ( {{رقم_الاجتماع}} ) في دورته {{ترتيب_الدورة}} لعام {{السنة}}م</h1>
 <p class="mt-l">الحمد لله والصلاة والسلام على رسول الله.</p>
 <p class="mt-l">ففي اليوم الموضح أعلاه عُقِدَ الاجتماع لمجلس الإدارة لجمعية ( {{اسم_الجمعية}} ) وذلك في مقر جمعية ( {{مقر_الجمعية}} )، وقد بدأ الاجتماع في الساعة {{وقت_البداية}} وانتهى في الساعة {{وقت_النهاية}} وحضره الأعضاء الآتية أسماؤهم:</p>
-<table class="mt-t mt-mem"><thead><tr><th>م</th><th>الاسم</th><th>المنصب</th></tr></thead><tbody><tr data-each="الحاضرون" data-blank="رئيس مجلس الإدارة|نائب رئيس مجلس الإدارة|عضو مجلس إدارة|عضو مجلس إدارة|عضو مجلس إدارة"><td>{{م}}</td><td>{{الاسم}}</td><td>{{المنصب}}</td></tr></tbody></table>
-<ul class="mt-bul"><li>وناقش الأعضاء الحاضرون البنود التالية:</li></ul>
-<table class="mt-t mt-dec"><thead><tr><th>م</th><th>المحور</th><th>القرارات والتوصيات</th></tr></thead><tbody><tr data-each="القرارات" data-blank="7"><td>{{م}}</td><td>{{المحور}}</td><td>{{القرار}}</td></tr></tbody></table>
+<table class="mt-t mt-mem"><colgroup><col class="c-n"><col class="c-name"><col class="c-role"></colgroup><thead><tr><th>م</th><th>الاسم</th><th>المنصب</th></tr></thead><tbody><tr data-each="الحاضرون" data-min="5" data-blank="رئيس مجلس الإدارة|نائب رئيس مجلس الإدارة|عضو مجلس إدارة|عضو مجلس إدارة|عضو مجلس إدارة"><td>{{م}}</td><td>{{الاسم}}</td><td>{{المنصب}}</td></tr></tbody></table>
+<p class="mt-bul"><span class="mt-dot" aria-hidden="true">•</span>وناقش الأعضاء الحاضرون البنود التالية:</p>
+<table class="mt-t mt-dec"><colgroup><col class="c-n"><col class="c-topic"><col class="c-dec"></colgroup><thead><tr><th>م</th><th>المحور</th><th>القرارات والتوصيات</th></tr></thead><tbody><tr data-each="القرارات" data-min="7" data-blank="7"><td>{{م}}</td><td>{{المحور}}</td><td>{{القرار}}</td></tr></tbody></table>
 <div class="nd-break"></div>
-<ul class="mt-bul"><li>وقد أقرت التوصيات السابقة في محضر الاجتماع أعلاه من قبل أعضاء مجلس الإدارة وهم:</li></ul>
-<table class="mt-t mt-sig"><thead><tr><th>م</th><th>الاسم</th><th>المنصب</th><th>التوقيع</th></tr></thead><tbody><tr data-each="الحاضرون" data-blank="رئيس مجلس الإدارة|نائب رئيس مجلس الإدارة|عضو مجلس الإدارة|عضو مجلس الإدارة|عضو مجلس الإدارة"><td>{{م}}</td><td>{{الاسم}}</td><td>{{المنصب}}</td><td></td></tr></tbody></table>`;
-  const BOARD_CSS = `.T{font-size:11.5pt;line-height:1.75}
-.T .mt-daterow{display:flex;justify-content:space-between;gap:6mm;margin:0 0 9mm;padding:0 10mm;font-weight:700}
-.T .mt-daterow span{min-width:42mm}
-.T .mt-title{margin:0 0 9mm;font-size:12.5pt;font-weight:700;text-align:center}
-.T .mt-l{margin:0;font-weight:700;text-align:right}
-.T .mt-bul{margin:6mm 0 5mm;padding-inline-start:7mm;list-style:disc;font-weight:700}
-.T .mt-t{width:94%;margin:5mm auto 7mm;font-size:10.5pt;line-height:1.5;border-collapse:collapse}
-.T .mt-t th,.T .mt-t td{border:.6pt solid #b9b9b9;padding:3px 6px;text-align:center;font-weight:700}
-.T .mt-t thead th{background:#f1f1f1}
-.T .mt-t td:first-child,.T .mt-t th:first-child{width:6mm;background:#f6f6f6;font-weight:400}
-.T .mt-mem td:nth-child(2),.T .mt-mem th:nth-child(2){width:48%;text-align:right}
-.T .mt-dec td:nth-child(2),.T .mt-dec th:nth-child(2){width:33%}
-.T .mt-dec td:nth-child(3){text-align:right}
-.T .mt-sig td{height:13mm;vertical-align:top}
-.T .mt-sig td:nth-child(2){text-align:right}`;
+<p class="mt-bul"><span class="mt-dot" aria-hidden="true">•</span>وقد أقرت التوصيات السابقة في محضر الاجتماع أعلاه من قبل أعضاء مجلس الإدارة وهم:</p>
+<table class="mt-t mt-sig" style="--sigh:{{ارتفاع_صف_التوقيع}}"><colgroup><col class="c-n"><col class="c-name"><col class="c-role"><col class="c-sign"></colgroup><thead><tr><th>م</th><th>الاسم</th><th>المنصب</th><th>التوقيع</th></tr></thead><tbody><tr data-each="الحاضرون" data-min="5" data-blank="رئيس مجلس الإدارة|نائب رئيس مجلس الإدارة|عضو مجلس الإدارة|عضو مجلس الإدارة|عضو مجلس الإدارة"><td>{{م}}</td><td>{{الاسم}}</td><td>{{المنصب}}</td><td></td></tr></tbody></table>`;
+  const BOARD_CSS = `.T{font-size:11pt;line-height:1.7}
+.T .mt-daterow{display:flex;justify-content:space-between;gap:6mm;margin:0 0 9mm;padding:0 12mm;font-weight:700}
+.T .mt-daterow span{min-width:40mm}
+.T .mt-daterow i{font-style:normal;font-weight:400}
+.T .mt-title{margin:0 0 10mm;font-size:12pt;font-weight:700;text-align:center;line-height:1.5}
+.T .mt-l{margin:0;font-weight:700;text-align:justify}
+.T .mt-bul{margin:7mm 0 6mm;padding-inline-start:4mm;font-weight:700;text-align:right}
+.T .mt-dot{display:inline-block;margin-inline-end:3.5mm;font-weight:700}
+.T .mt-t{width:90%;margin:6mm auto 7mm;font-size:10.5pt;line-height:1.5;border-collapse:collapse;table-layout:fixed}
+.T .mt-t th,.T .mt-t td{border:.6pt solid #bfbfbf;padding:3px 6px;text-align:center;vertical-align:middle;font-weight:700;overflow-wrap:anywhere;white-space:pre-line}
+.T .mt-t thead th{background:#f2f2f2}
+.T .mt-t tr{break-inside:avoid;page-break-inside:avoid}
+.T .mt-t tbody tr{height:6mm}
+.T .mt-t td:first-child,.T .mt-t th:first-child{text-align:center;background:#f2f2f2;font-weight:400}
+.T .mt-t .c-n{width:5%}
+.T .mt-mem .c-name,.T .mt-mem .c-role{width:47.5%}
+.T .mt-dec .c-topic{width:25%}.T .mt-dec .c-dec{width:70%}
+.T .mt-sig{width:92%}
+.T .mt-sig .c-name{width:30%}.T .mt-sig .c-role{width:25%}.T .mt-sig .c-sign{width:40%}
+.T .mt-sig tbody tr,.T .mt-sig tbody td{height:var(--sigh,25mm)}
+.T .mt-sig td img{max-width:100%;max-height:calc(var(--sigh,25mm) - 4mm);object-fit:contain;display:block;margin:auto}`;
   const GENERIC = type => ({ body: `<div data-generic></div>`, css: "", digits: "latn", source: `المخرج القياسي الحالي لـ«${type}»، إلى حين اعتماد نموذج رسمي لهذا النوع` });
   const BUILTIN = {
-    board: { id: "board", name: "محضر اجتماع مجلس الإدارة (النموذج الرسمي)", types: ["اجتماع مجلس الإدارة"], body: BOARD_BODY, css: BOARD_CSS, digits: "arab", source: "نموذج محضر مجلس إدارة مفرغ" },
+    board: { id: "board", name: "محضر اجتماع مجلس الإدارة (النموذج الرسمي)", types: ["اجتماع مجلس الإدارة"], body: BOARD_BODY, css: BOARD_CSS, digits: "arab", source: "نموذج محضر مجلس إدارة مفرغ", pages: 2, builtinVer: 3 },
     ga: { id: "ga", name: "محضر الجمعية العمومية العادية", types: ["جمعية عمومية عادية"], ...GENERIC("جمعية عمومية عادية") },
     gax: { id: "gax", name: "محضر الجمعية العمومية غير العادية", types: ["جمعية عمومية غير عادية"], ...GENERIC("جمعية عمومية غير عادية") },
     committee: { id: "committee", name: "محضر اجتماع لجنة", types: ["اجتماع لجنة"], ...GENERIC("اجتماع لجنة") },
@@ -76,7 +82,7 @@
     if (stored && stored.status === "approved") return stored.doc && stored.doc.tpl && stored.doc.tpl.body != null ? { ...stored.doc.tpl, snapshot: true } : LEGACY;
     return forType(m.type || "اجتماع آخر");
   }
-  const snap = t => t && t.id !== "legacy" ? { id: t.id, name: t.name || "", version: t.version || 1, body: t.body, css: t.css || "", digits: t.digits || "latn" } : null;
+  const snap = t => t && t.id !== "legacy" ? { id: t.id, name: t.name || "", version: t.version || 1, body: t.body, css: t.css || "", digits: t.digits || "latn", pages: t.pages || 0 } : null;
 
   /* ---------- drawing a template ---------- */
   const AR = s => String(s).replace(/\d/g, d => "٠١٢٣٤٥٦٧٨٩"[d]);
@@ -88,9 +94,11 @@
     const has = k => (Array.isArray(L[k]) ? L[k].length > 0 : String(S[k] ?? "").trim() !== "");
     box.querySelectorAll("[data-if]").forEach(el => { if (!el.dataset.if.split(/\s+or\s+|\|/).some(has)) el.remove(); else el.removeAttribute("data-if"); });
     box.querySelectorAll("[data-each]").forEach(row => {
-      const list = L[row.dataset.each] || [], blank = row.dataset.blank || "";
-      const items = list.length ? list : /^\d+$/.test(blank) ? Array.from({ length: +blank }, () => ({})) : blank ? blank.split("|").map(r => ({ "المنصب": r, "الصفة": r })) : [];
-      const tplHtml = row.outerHTML.replace(/\sdata-each="[^"]*"/, "").replace(/\sdata-blank="[^"]*"/, "");
+      const list = L[row.dataset.each] || [], blank = row.dataset.blank || "", min = +row.dataset.min || 0;
+      const items = list.length ? list.slice() : /^\d+$/.test(blank) ? Array.from({ length: +blank }, () => ({})) : blank ? blank.split("|").map(r => ({ "المنصب": r, "الصفة": r })) : [];
+      while (items.length < min) items.push({});
+      if (min && list.length > min) (ctx.overflow || (ctx.overflow = [])).push({ list: row.dataset.each, n: list.length, min });
+      const tplHtml = row.outerHTML.replace(/\sdata-each="[^"]*"/, "").replace(/\sdata-blank="[^"]*"/, "").replace(/\sdata-min="[^"]*"/, "");
       const frag = document.createElement("template");
       frag.innerHTML = items.map((it, i) => fill(tplHtml, { ...S, ...it, "م": i + 1 })).join("");
       row.replaceWith(frag.content);
@@ -101,7 +109,7 @@
     return html;
   }
   // each template's own rules, under its own class
-  const cls = t => "nd-tpl-" + String(t.id || "x").replace(/[^\w-]/g, "") + "-v" + (t.version || 0) + (t.snapshot ? "s" : "");
+  const cls = t => "nd-tpl-" + String(t.id || "x").replace(/[^\w-]/g, "") + "-v" + (t.version || 0) + (t.builtinVer ? "b" + t.builtinVer : "") + (t.snapshot ? "s" + (String(t.css || "").length % 997) : "");
   function ensureCss(t){
     const c = cls(t), id = "css-" + c; if (!t.css || $(id)) return c;
     const st = document.createElement("style"); st.id = id; st.textContent = String(t.css).replace(/\.T\b/g, "." + c); document.head.append(st); return c;

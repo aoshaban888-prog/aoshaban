@@ -222,6 +222,7 @@
     v.el.querySelector(".ndv-tot").textContent = res.pages.length;
     zoom(); curPage();
     const notes = [...(d.notes || [])];
+    if (d.maxPages && res.pages.length > d.maxPages) notes.push(`${T("المحضر في")} ${res.pages.length} ${T("صفحات، والنموذج المعتمد")} ${d.maxPages}. ${T("راجع المحتوى قبل الطباعة أو الاعتماد؛ لم يُحذف أو يُقص شيء.")}`);
     if (headFailed(await ready(box))) notes.unshift(T("تعذّر تحميل صورة الكليشة؛ لن تُطبع الصفحات حتى تُحمَّل."));
     const n = v.el.querySelector(".ndv-notes"); n.hidden = !notes.length; n.innerHTML = notes.map(x => `<p>${esc(x)}</p>`).join("");
   }

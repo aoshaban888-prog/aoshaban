@@ -1262,6 +1262,13 @@
     "حُفظ القالب كإصدار جديد": "Template saved as a new version",
     "استُعيد الإصدار": "Version restored",
     "رُبط القالب بنوع الاجتماع": "Template linked to the meeting type",
-    "تعديل القوالب لمدير النظام": "Only the system administrator can edit templates"
+    "تعديل القوالب لمدير النظام": "Only the system administrator can edit templates",
+    "المحضر في": "The minutes have",
+    "صفحات، والنموذج المعتمد": "pages; the approved form has",
+    "راجع المحتوى قبل الطباعة أو الاعتماد؛ لم يُحذف أو يُقص شيء.": "Review the content before printing or approving; nothing was removed or cut.",
+    "وقت الانتهاء يجب أن يكون بعد وقت البداية": "The end time must be after the start time",
+    "لم يُحدَّد وقت انتهاء الاجتماع.": "The meeting end time is not set.",
+    "وقت انتهاء الاجتماع يساوي وقت البداية أو يسبقه؛ راجعه.": "The meeting end time is the same as or before the start time; check it.",
+    "المحور (من جدول الأعمال)": "Topic (from the agenda)"
   }
 }
