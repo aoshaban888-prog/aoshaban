@@ -41,6 +41,9 @@
       { k: "boardStart", label: "بداية دورة المجلس", type: "date" }, { k: "boardEnd", label: "نهاية دورة المجلس", type: "date" },
       { k: "generalAssembly", label: "عدد أعضاء الجمعية العمومية", dir: "ltr" },
     ], table: { k: "board", title: "أعضاء مجلس الإدارة", cols: [{ k: "name", label: "الاسم", w: 2 }, { k: "role", label: "المنصب", w: 1.4 }, { k: "mobile", label: "الجوال", dir: "ltr" }, { k: "email", label: "البريد", dir: "ltr", w: 1.4 }] } },
+    { key: "quorum", title: "قواعد النصاب", table: { k: "quorumRules", title: "قواعد نصاب الاجتماعات كما في اللائحة الأساسية (تُستخدم في محاضر الاجتماعات، ولا يُحكم بالنصاب دونها)", add: "+ إضافة قاعدة", cols: [
+      { k: "type", label: "نوع الاجتماع", type: "select", options: ["اجتماع مجلس الإدارة", "جمعية عمومية عادية", "جمعية عمومية غير عادية", "اجتماع لجنة", "اجتماع إداري", "اجتماع آخر"], w: 1.4 },
+      { k: "rule", label: "الحد الأدنى للحضور", ph: "مثال: 50%+ أو 2/3 أو 5", w: 1.2 }, { k: "ref", label: "المرجع في اللائحة", ph: "مثال: المادة (23)", w: 1.2 }] } },
     { key: "finance", title: "البيانات المالية", fields: [
       { k: "iban", label: "رقم الآيبان (IBAN)", type: "iban", dir: "ltr", ph: "SA00 0000 0000 0000 0000 0000" }, { k: "bank", label: "البنك أو المصرف", type: "bank" },
       { k: "vatNo", label: "الرقم الضريبي", dir: "ltr" }, { k: "fiscalYear", label: "بداية السنة المالية", ph: "مثال: 1 يناير" },
@@ -242,7 +245,12 @@
     FIELD_KEYS.forEach(k => { data[k] = clean(cur[k] ?? ""); });
     data.bankCode = cur.bankCode || ""; data.bankSource = cur.bankSource || "";
     // every table of the form (board members, achievements): trimmed rows, empty ones dropped
-    GROUPS.filter(g => g.table).forEach(g => { data[g.table.k] = (cur[g.table.k] || []).map(r => Object.fromEntries(Object.entries(r || {}).map(([k, v]) => [k, clean(v)]))).filter(r => Object.values(r).some(Boolean)); });
+    GROUPS.filter(g => g.table).forEach(g => { data[g.table.k] = (cur[g.table.k] || []).map(r => Object.fromEntries(Object.entries(r || {}).map(([k, v]) => [k, clean(v)]))).filter(r => Object.entries(r).some(([k, v]) => k !== "id" && v)); });
+    // board members keep a lasting id (meeting attendance links to it); when a new term starts, the outgoing board is kept with its dates
+    data.board = (data.board || []).map(r => r.id ? r : { ...r, id: "b" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7) });
+    const prevA = curId && byId(curId);
+    if (prevA && prevA.boardStart && data.boardStart && data.boardStart !== prevA.boardStart && data.boardStart >= (prevA.boardEnd || prevA.boardStart) && (prevA.board || []).length)
+      data.boardHistory = [{ start: prevA.boardStart, end: prevA.boardEnd || "", board: prevA.board, archivedAt: data.updatedAt }, ...(prevA.boardHistory || [])].slice(0, 20);
     data.files = cur.files || []; data.logo = cur.logo || null; data.letterheadFile = cur.letterheadFile || null;
     try {
       if (curId) await db.collection("associations").doc(curId).set(data, { merge: true });

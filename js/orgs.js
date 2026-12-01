@@ -23,7 +23,7 @@
   const T = () => window.Tasks;
 
   const DOC_KINDS = ["ترخيص الجمعية", "شهادة التسجيل", "اللائحة الأساسية", "شهادة الزكاة والدخل", "شهادة الضريبة", "شهادة التأمينات الاجتماعية", "شهادة السعودة", "عقد أو اتفاقية", "وثيقة تأمين", "التقرير السنوي", "القوائم المالية المدققة", "أخرى"];
-  const MEET_TYPES = ["اجتماع مجلس الإدارة", "جمعية عمومية عادية", "جمعية عمومية غير عادية", "اجتماع لجنة", "اجتماع آخر"];
+  const MEET_TYPES = ["اجتماع مجلس الإدارة", "جمعية عمومية عادية", "جمعية عمومية غير عادية", "اجتماع لجنة", "اجتماع إداري", "اجتماع آخر"];
   const MEET_ST = { planned: ["مجدول", "var(--info)"], held: ["منعقد", "var(--warn)"], approved: ["محضر معتمد", "var(--ok)"] };
   const BANDS = [7, 15, 30, 60, 90];
   const band = d => d < 0 ? "late" : (BANDS.find(b => d <= b) || "later");
@@ -141,32 +141,32 @@
   let mt = null; // the meeting being edited: { id|null, data }
   function openMeeting(id, preset = {}){
     const m = id ? meets.find(x => x.id === id) : null; if (id && !m) return;
-    mt = { id: m ? m.id : null, data: m ? JSON.parse(JSON.stringify(m)) : { assocId: pid || "", type: MEET_TYPES[0], status: "planned", date: today(), decisions: [], ...preset }, dirty: false };
+    mt = { id: m ? m.id : null, data: m ? JSON.parse(JSON.stringify(m)) : { assocId: pid || "", type: MEET_TYPES[0], status: "planned", date: today(), decisions: [], ...preset }, dirty: false, ui: {} };
+    if (bar) bar.clean(m && m.updatedAt);
     if (location.hash !== "#/orgs/meetings") location.hash = "#/orgs/meetings"; else drawMeetings();
   }
   function meetingForm(){
     const m = mt.data, ro = can ? "" : "disabled", people = T() && T().people ? T().people : [];
+    const ui = mt.ui || (mt.ui = {}), isOpen = k => ui[k] !== false;
+    const sec = (k, title, body, note) => `<details class="og-acc card" data-sec="${k}"${isOpen(k) ? " open" : ""}><summary><span>${title}</span>${note ? `<small class="og-accs">${note}</small>` : ""}</summary><div class="og-accb">${body}</div></details>`;
+    const ctx = mctx();
     return `<header class="ig-rbar"><button class="btn small ghost" type="button" data-m="back"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>الاجتماعات</button>
       <div class="ig-rt"><h1>${esc(m.type || "اجتماع")}${m.number ? " رقم " + esc(m.number) : ""}</h1><span class="muted-text" id="mtState">${mt.dirty ? "تغييرات غير محفوظة" : ""}</span></div>
-      <div class="actions">${mt.id ? '<button class="btn small ghost" type="button" data-m="print">طباعة المحضر</button>' : ""}${mt.id && can ? '<button class="btn small ghost danger-text" type="button" data-m="del">حذف</button>' : ""}${can ? '<button class="btn small primary" type="button" data-m="save">حفظ</button>' : ""}</div></header>
+      <div class="actions">${mt.id ? '<button class="btn small ghost" type="button" data-m="print">طباعة المحضر</button>' : ""}${mt.id && can ? '<button class="btn small ghost danger-text" type="button" data-m="del">حذف</button>' : ""}</div></header>
       <fieldset class="og-mform" ${ro}>
-      <div class="card og-sec"><div class="as-grid">
+      ${sec("basic", "البيانات الأساسية للاجتماع", `<div class="as-grid">
         <label class="ig-f"><span>الجمعية <b class="req">*</b></span><select class="select" data-k="assocId">${assocOpts(m.assocId)}</select></label>
-        <label class="ig-f"><span>نوع الاجتماع</span><select class="select" data-k="type">${MEET_TYPES.map(t => `<option${t === m.type ? " selected" : ""}>${t}</option>`).join("")}</select></label>
+        <label class="ig-f"><span>نوع الاجتماع</span><select class="select" data-k="type">${MEET_TYPES.concat(MEET_TYPES.includes(m.type) || !m.type ? [] : [m.type]).map(t => `<option${t === m.type ? " selected" : ""}>${t}</option>`).join("")}</select></label>
         <label class="ig-f"><span>رقم الاجتماع</span><input class="input" data-k="number" value="${esc(m.number || "")}" placeholder="مثال: 3/2026"></label>
         <label class="ig-f"><span>الحالة</span><select class="select" data-k="status">${Object.entries(MEET_ST).map(([k, [l]]) => `<option value="${k}"${k === m.status ? " selected" : ""}>${l}</option>`).join("")}</select></label>
         <label class="ig-f"><span>التاريخ</span><input class="input" type="date" data-k="date" value="${esc(m.date || "")}"></label>
         <label class="ig-f"><span>الوقت</span><input class="input" type="time" data-k="time" value="${esc(m.time || "")}"></label>
         <label class="ig-f as-wide"><span>المكان أو رابط الاجتماع</span><input class="input" data-k="place" value="${esc(m.place || "")}"></label>
-      </div></div>
-      <div class="card og-sec"><div class="as-grid og-g2">
-        <label class="ig-f"><span>الحضور <i>(اسم في كل سطر)</i></span><textarea class="input" rows="4" data-k="attendees">${esc(m.attendees || "")}</textarea></label>
-        <label class="ig-f"><span>المعتذرون أو الغائبون</span><textarea class="input" rows="4" data-k="absent">${esc(m.absent || "")}</textarea></label>
-        <label class="ig-f as-wide"><span>جدول الأعمال <i>(بند في كل سطر)</i></span><textarea class="input" rows="4" data-k="agenda">${esc(m.agenda || "")}</textarea></label>
-        <label class="ig-f as-wide"><span>المحضر والمناقشات</span><textarea class="input" rows="6" data-k="minutes">${esc(m.minutes || "")}</textarea></label>
-      </div>
-      <div class="og-file">${m.file ? `<a href="${esc(m.file.url)}" target="_blank" rel="noopener">📎 ${esc(m.file.name)}</a> <button type="button" class="linkbtn danger-text" data-m="unfile">إزالة</button>` : '<span class="muted-text">لا يوجد ملف محضر موقّع</span>'} <label class="btn small">إرفاق المحضر الموقّع<input type="file" id="mtFile" hidden></label></div></div>
-      <div class="card og-sec"><div class="card-h"><h2>القرارات</h2><span class="muted-text">حوّل كل قرار إلى مهمة لها مسؤول وموعد، وتتحدث حالته من المهمة.</span></div>
+      </div>`)}
+      ${window.MeetAtt ? MeetAtt.sections(ctx, isOpen) : ""}
+      ${sec("agenda", "جدول الأعمال", `<label class="ig-f"><span>بند في كل سطر</span><textarea class="input" rows="4" data-k="agenda">${esc(m.agenda || "")}</textarea></label>`)}
+      ${sec("minutes", "المحضر والمناقشات", `<textarea class="input" rows="7" data-k="minutes" aria-label="المحضر والمناقشات">${esc(m.minutes || "")}</textarea>`)}
+      ${sec("dec", "القرارات والتوصيات", `<p class="muted-text">حوّل كل قرار إلى مهمة لها مسؤول وموعد، وتتحدث حالته من المهمة.</p>
         <datalist id="mtPeople">${people.map(p => `<option value="${esc(p.email)}">${esc(p.name || "")}</option>`).join("")}</datalist>
         <div class="og-decs">${(m.decisions || []).map((d, i) => { const [sl, sc] = decisionState(d); return `<div class="og-dec" data-i="${i}">
           <span class="og-dn">${i + 1}</span>
@@ -175,10 +175,15 @@
           <input class="input" type="date" data-d="due" value="${esc(d.due || "")}" aria-label="موعد التنفيذ">
           <div class="og-ds">${pill(sl, sc)}${d.taskId ? `<button type="button" class="linkbtn" data-m="task" data-i="${i}">فتح المهمة</button>` : can ? `<button type="button" class="btn small" data-m="totask" data-i="${i}">تحويل إلى مهمة</button>` : ""}</div>
           ${can ? `<button type="button" class="as-rm" data-m="rmdec" data-i="${i}" aria-label="حذف القرار">✕</button>` : ""}</div>`; }).join("") || '<p class="muted-text">لا توجد قرارات بعد.</p>'}</div>
-        ${can ? '<button type="button" class="ini-add" data-m="adddec">+ إضافة قرار</button>' : ""}</div>
+        ${can ? '<button type="button" class="ini-add" data-m="adddec">+ إضافة قرار</button>' : ""}`, (m.decisions || []).length ? String(m.decisions.length) : "")}
+      ${sec("app", "الاعتماد والمرفقات", `<div class="og-file">${m.file ? `<a href="${esc(m.file.url)}" target="_blank" rel="noopener">📎 ${esc(m.file.name)}</a> <button type="button" class="linkbtn danger-text" data-m="unfile">إزالة</button>` : '<span class="muted-text">لا يوجد ملف محضر موقّع</span>'} <label class="btn small">إرفاق المحضر الموقّع<input type="file" id="mtFile" hidden></label></div>
+        <p class="muted-text">اعتماد المحضر من خانة «الحالة» في البيانات الأساسية. المحضر المعتمد يحتفظ بأسماء الحاضرين وصفاتهم كما سُجّلت، ولا تتغير بتحديث بيانات الجمعية.</p>
+        ${window.MeetAtt ? MeetAtt.outInner(ctx) : ""}`)}
       </fieldset>`;
   }
-  const markM = () => { mt.dirty = true; const s = $("mtState"); if (s) s.textContent = "تغييرات غير محفوظة"; };
+  // what the attendance module works on: the meeting being edited and its association
+  function mctx(){ return mt ? { m: mt.data, a: window.Assocs ? Assocs.byId(mt.data.assocId) : null, can, approved: mt.data.status === "approved" } : null; }
+  const markM = () => { mt.dirty = true; const s = $("mtState"); if (s) s.textContent = "تغييرات غير محفوظة"; if (bar) bar.dirty(); };
   async function saveMeeting(quiet){
     if (!db || !can || !mt) return false;
     const m = mt.data;
@@ -186,12 +191,14 @@
     const now = new Date().toISOString();
     const data = { assocId: m.assocId, type: m.type || MEET_TYPES[0], number: (m.number || "").trim(), status: MEET_ST[m.status] ? m.status : "planned", date: m.date || null, time: m.time || "", place: (m.place || "").trim(),
       attendees: m.attendees || "", absent: m.absent || "", agenda: m.agenda || "", minutes: m.minutes || "", file: m.file || null,
+      // the attendance as it was on the day (names, roles, term, statuses) and its counts
+      attendance: m.attendance && window.MeetAtt ? { ...MeetAtt.clean(m.attendance), result: MeetAtt.result(m.attendance, window.Assocs && Assocs.byId(m.assocId), m.type) } : (m.attendance || null),
       decisions: (m.decisions || []).filter(d => (d.text || "").trim() || d.taskId).map(d => ({ id: d.id || uid("q"), text: (d.text || "").trim(), owner: (d.owner || "").trim(), due: d.due || null, taskId: d.taskId || null, done: !!d.done })),
       updatedAt: now, updatedBy: me };
     try {
       if (mt.id) await db.collection("meetings").doc(mt.id).set(data, { merge: true });
       else { mt.id = uid("m"); await db.collection("meetings").doc(mt.id).set({ ...data, createdAt: now, createdBy: me }); }
-      mt.data = { ...m, ...data }; mt.dirty = false; if (!quiet) UI.toast("حُفظ الاجتماع"); drawMeetings(); return true;
+      mt.data = { ...m, ...data }; mt.dirty = false; if (bar) bar.clean(now); if (!quiet) UI.toast("حُفظ الاجتماع"); drawMeetings(); return true;
     } catch (e){ console.error(e); UI.toast("تعذّر الحفظ", "err"); return false; }
   }
   async function decisionToTask(i){
@@ -210,17 +217,17 @@
   }
   function printMeeting(){
     const m = mt.data, a = window.Assocs && Assocs.byId(m.assocId), lines = s => String(s || "").split("\n").map(x => x.trim()).filter(Boolean);
+    const attPrint = window.MeetAtt ? MeetAtt.printHtml(m, a) : null;
     const w = window.open("", "_blank"); if (!w){ UI.alert("اسمح بالنوافذ المنبثقة لطباعة المحضر."); return; }
     w.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>محضر ${esc(m.type)}</title><style>
       body{font-family:"IBM Plex Sans Arabic",Tahoma,sans-serif;max-width:760px;margin:32px auto;padding:0 24px;color:#111;line-height:1.9}
       header{display:flex;align-items:center;gap:14px;border-bottom:2px solid #333;padding-bottom:10px;margin-bottom:18px}header img{height:64px}
       h1{font-size:20px;margin:0}h2{font-size:15px;margin:20px 0 6px;border-bottom:1px solid #ccc}table{width:100%;border-collapse:collapse;font-size:13.5px}
-      td,th{border:1px solid #bbb;padding:6px 8px;text-align:right;vertical-align:top}.meta{font-size:13.5px;color:#333}.sig{display:flex;justify-content:space-between;margin-top:60px}
+      td,th{border:1px solid #bbb;padding:6px 8px;text-align:right;vertical-align:top}.meta{font-size:13.5px;color:#333}.sig{display:flex;justify-content:space-between;margin-top:60px}td.sigc{min-width:120px}
       @media print{body{margin:0}}</style></head><body>
       <header>${a && a.logo && a.logo.url ? `<img src="${esc(a.logo.url)}" alt="">` : ""}<div><h1>${esc(a ? a.name : "")}</h1><div class="meta">محضر ${esc(m.type)}${m.number ? " رقم " + esc(m.number) : ""}</div></div></header>
       <p class="meta">التاريخ: ${fmtH(m.date)} هـ الموافق ${fmtG(m.date)} م${m.time ? " · الساعة " + esc(m.time) : ""}${m.place ? " · المكان: " + esc(m.place) : ""}</p>
-      ${lines(m.attendees).length ? `<h2>الحضور</h2><ol>${lines(m.attendees).map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}
-      ${lines(m.absent).length ? `<h2>المعتذرون</h2><ol>${lines(m.absent).map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}
+      ${attPrint !== null ? attPrint : (lines(m.attendees).length ? `<h2>الحضور</h2><ol>${lines(m.attendees).map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : "") + (lines(m.absent).length ? `<h2>المعتذرون</h2><ol>${lines(m.absent).map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : "")}
       ${lines(m.agenda).length ? `<h2>جدول الأعمال</h2><ol>${lines(m.agenda).map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}
       ${(m.minutes || "").trim() ? `<h2>المحضر</h2><p>${esc(m.minutes).replace(/\n/g, "<br>")}</p>` : ""}
       ${(m.decisions || []).length ? `<h2>القرارات</h2><table><thead><tr><th>#</th><th>القرار</th><th>المسؤول</th><th>الموعد</th></tr></thead><tbody>${m.decisions.map((d, i) => `<tr><td>${i + 1}</td><td>${esc(d.text)}</td><td>${esc(d.owner && T() ? T().personName(d.owner) : d.owner || "")}</td><td>${fmtG(d.due)}</td></tr>`).join("")}</tbody></table>` : ""}
@@ -232,6 +239,7 @@
   function drawMeetings(){
     const box = $("mtView"); if (!box || box.closest(".view").hidden) return;
     $("mtNew").hidden = !can || !!mt;
+    if (bar) bar.setVisible(!!mt && can);
     if (!db){ box.innerHTML = '<p class="muted-text">سجّل الدخول لعرض الاجتماعات</p>'; return; }
     if (mt){ box.innerHTML = meetingForm(); return; }
     const list = meets.filter(m => !mAssoc || m.assocId === mAssoc).sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
@@ -347,7 +355,7 @@
         <section class="card"><div class="card-h"><h2>الاستحقاقات القادمة</h2><a class="link" href="#/orgs/deadlines">مركز الاستحقاقات</a></div>
           ${dl.filter(x => x.days <= 365).slice(0, 7).map(x => `<div class="og-dl"><span>${esc(x.title)}<small>${esc(x.kindLabel)} · ${fmtG(x.date)}</small></span>${pill(left(x.days), BAND_L[x.band][1])}</div>`).join("") || '<p class="muted-text">لا توجد استحقاقات خلال سنة.</p>'}</section>
         <section class="card"><div class="card-h"><h2>بيانات أساسية</h2></div><dl class="og-info">${info.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("") || '<p class="muted-text">لم تُستكمل بيانات الجمعية بعد.</p>'}</dl>
-          ${(a.board || []).length ? `<h3 class="og-h3">أعضاء مجلس الإدارة</h3><ul class="og-board">${a.board.map(b => `<li><b>${esc(b.name || "")}</b><small>${esc(b.role || "")}</small></li>`).join("")}</ul>` : ""}</section>
+          ${(a.board || []).length ? `<h3 class="og-h3">أعضاء مجلس الإدارة</h3><ul class="og-board">${a.board.map((b, i) => { const r = window.MeetAtt ? MeetAtt.memberRecord(a, myMeets, b) : null; return `<li><button type="button" class="og-bm" data-p="mhist" data-i="${i}" title="سجل حضور العضو"><b>${esc(b.name || "")}</b><small>${esc(b.role || "")}</small>${r && r.eligible ? `<em>حضور ${r.pct}% (${r.present}/${r.eligible})</em>` : ""}</button></li>`; }).join("")}</ul>` : ""}</section>
       </div>
       ${a.vision || a.mission ? `<section class="card og-vm">${a.vision ? `<div><h3 class="og-h3">الرؤية</h3><p>${esc(a.vision)}</p></div>` : ""}${a.mission ? `<div><h3 class="og-h3">الرسالة</h3><p>${esc(a.mission)}</p></div>` : ""}</section>` : ""}`;
   }
@@ -365,7 +373,7 @@
     const a = pid && window.Assocs ? Assocs.byId(pid) : null;
     const pb = e.target.closest("[data-p]");
     if (prof && pb){ const k = pb.dataset.p;
-      if (k === "back") closeProfile(); if (k === "edit") Assocs.edit(pid); if (k === "doc") editDoc(null); if (k === "meet") openMeeting(null, { assocId: pid }); return; }
+      if (k === "back") closeProfile(); if (k === "edit") Assocs.edit(pid); if (k === "doc") editDoc(null); if (k === "meet") openMeeting(null, { assocId: pid }); if (k === "mhist" && a && window.MeetAtt){ const b = (a.board || [])[+pb.dataset.i]; if (b) MeetAtt.showRecord(a, meets, b, openMeeting); } return; }
     const pt = e.target.closest("[data-pt]"); if (pt){ ptab = pt.dataset.pt; drawProfile(); return; }
     const meetBtn = e.target.closest("[data-meet]");
     if (meetBtn && meetBtn.classList.contains("og-meet")){ openMeeting(meetBtn.dataset.meet); return; }
@@ -387,7 +395,7 @@
     const mtb = e.target.closest("[data-mt]"); if (mtb){ mtab = mtb.dataset.mt; drawMeetings(); return; }
     const mb = e.target.closest("[data-m]");
     if (mb && mt){ const k = mb.dataset.m, i = +mb.dataset.i;
-      if (k === "back"){ if (mt.dirty && can && !(await UI.confirm("في تغييرات غير محفوظة. الخروج بدون حفظ؟", { ok: "خروج بدون حفظ", danger: true }))) return; const back = mt.data.assocId; mt = null; if (pid && pid === back){ location.hash = "#/orgs/associations"; ptab = "meetings"; } else drawMeetings(); }
+      if (k === "back"){ if (mt.dirty && can && bar && !(await bar.guard())) return; const back = mt.data.assocId; mt = null; if (pid && pid === back){ location.hash = "#/orgs/associations"; ptab = "meetings"; } else drawMeetings(); }
       if (k === "save") saveMeeting();
       if (k === "print") printMeeting();
       if (k === "adddec"){ (mt.data.decisions ||= []).push({ id: uid("q"), text: "", owner: "", due: "" }); markM(); drawMeetings(); setTimeout(() => { const t = [...document.querySelectorAll('#mtView [data-d="text"]')].pop(); t && t.focus(); }, 20); }
@@ -415,6 +423,17 @@
     if (mt && t.closest("#mtView") && (t.dataset.k || t.dataset.d) && t.tagName === "SELECT"){ /* handled by input */ }
   });
   $("mtNew") && $("mtNew").addEventListener("click", () => openMeeting(null, { assocId: mAssoc }));
+  // the sticky save bar (js/form-bar.js) under the meeting form
+  const bar = window.FormActionBar && $("mtView") ? FormActionBar.create({
+    host: $("mtView").parentElement,
+    isActive: () => !!mt && can && !$("mtView").closest(".view").hidden,
+    onSave: () => saveMeeting(),
+    onCancel: () => { const bk = document.querySelector('#mtView [data-m="back"]'); if (bk) bk.click(); },
+    onDiscard: () => { if (!mt) return; mt.dirty = false; const m = mt.id && meets.find(x => x.id === mt.id); if (m) mt.data = JSON.parse(JSON.stringify(m)); },
+  }) : null;
+  if (bar) bar.setVisible(false);
+  if (window.MeetAtt) MeetAtt.attach({ ctx: mctx, mark: () => markM() });
+  document.addEventListener("toggle", e => { const d = e.target; if (mt && d.matches && d.matches("#mtView details[data-sec]")) (mt.ui ||= {})[d.dataset.sec] = d.open; }, true);
   $("dlNew") && $("dlNew").addEventListener("click", () => editDoc(null, { assocId: dAssoc }));
   window.addEventListener("beforeunload", e => { if (mt && mt.dirty) e.preventDefault(); });
 
@@ -436,7 +455,7 @@
   }
   window.Orgs = { deadlines, docs: () => docs.slice(), meetings: () => meets.slice(), openProfile, openMeeting, profileId: () => pid, redraw: drawProfile };
   window.addEventListener("app:db", e => connect(e.detail));
-  window.addEventListener("app:assocs", () => { drawProfile(); drawDeadlines(); emit(); });
+  window.addEventListener("app:assocs", () => { drawProfile(); drawDeadlines(); emit(); if (mt && !mt.dirty) drawMeetings(); });
   window.addEventListener("app:tasks", () => { clearTimeout(redraw._t); redraw._t = setTimeout(() => { drawProfile(); if (!mt || !mt.dirty) drawMeetings(); drawDeadlines(); }, 80); });
   window.addEventListener("app:view", e => {
     if (e.detail === "orgs/meetings") setTimeout(drawMeetings, 20);
