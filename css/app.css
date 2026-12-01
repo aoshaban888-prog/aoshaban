@@ -2704,3 +2704,47 @@ circle.an-arc{cursor:pointer;outline:none;transition:stroke-width .15s}circle.an
 .as-rt #asState{flex-basis:100%}
 .as-delask p{margin:0 0 10px;line-height:1.8}.as-delask-l{display:flex;flex-direction:column;gap:6px;margin:6px 0 4px;font-size:13px;font-weight:600}
 #asEditor .fab{max-width:980px}
+
+/* ========== letters with the new page layout (.lt-v2): A4, one page by default ========== */
+.lt-v2{--lt-fs:14;--lt-lh:1.5;--lt-pg:5;--lt-tg:6;--lt-cg:4;--lt-sg:4;--lt-tp:3.5;--lt-sigspace:30}
+.lt-v2 .lt-title{font-size:calc(clamp(15, var(--lt-fs) + 3, 18) * 1pt);font-weight:700;color:#000;text-align:center;line-height:1.4;margin:calc(var(--lt-tg) * .5mm) 0 calc(var(--lt-tg) * 1mm)}
+.lt-v2 .lt-body{font-size:calc(var(--lt-fs) * 1pt);line-height:var(--lt-lh);direction:rtl;font-weight:400}
+.lt-v2 .lt-body p{margin:0 0 calc(var(--lt-pg) * 1pt);text-align:justify;text-justify:inter-word;word-spacing:normal}
+.lt-v2 .lt-body p.lt-hello{text-align:start;font-weight:700;margin-bottom:calc(var(--lt-pg) * 1.4pt)}
+.lt-v2 .lt-body p.lt-recip{text-align:start;font-weight:700}
+.lt-v2 .lt-body p.lt-close{text-align:center;font-weight:700;margin:calc(var(--lt-cg) * 1.5pt) 0 calc(var(--lt-cg) * 1pt)}
+.lt-v2 .lt-body .lt-emptyp{display:none}
+.lt-v2 .lt-body p:last-child{margin-bottom:0}
+/* achievements and tables follow the same rhythm */
+.lt-v2 .lt-achbox .lt-ach-i{margin:0 0 calc(var(--lt-pg) * .5pt);text-align:start}
+.lt-v2 .lt-block{margin:0 0 calc(var(--lt-pg) * 1pt);break-inside:avoid;page-break-inside:avoid}
+.lt-v2 .lt-table{font-size:.9em;margin:calc(var(--lt-pg) * .4pt) 0;table-layout:fixed;direction:rtl}
+.lt-v2 .lt-table th,.lt-v2 .lt-table td{padding:calc(var(--lt-tp) * 1px) 8px;border:1px solid #a8a8a8;line-height:1.35;vertical-align:middle;word-break:break-word}
+.lt-v2 .lt-table thead th{background:#efefef;text-align:center}
+.lt-v2 .lt-table tbody th{width:36%;font-weight:700;background:#f7f7f7;text-align:start}
+.lt-v2 .lt-table td{text-align:start}
+.lt-v2 .lt-table tr{break-inside:avoid;page-break-inside:avoid}
+/* the approval block: always on the physical left, 38% of the text width, everything centred inside */
+.lt-v2 .lt-signbox{align-self:auto;width:38%;min-width:0;margin:auto 0 0 0;margin-right:auto;padding-top:calc(var(--lt-sg) * 1mm);direction:rtl}
+.lt-v2 .lt-sign{padding-top:0;text-align:center;font-size:calc(var(--lt-fs) * 1pt);line-height:1.55}
+.lt-v2 .lt-role,.lt-v2 .lt-name{font-weight:700;color:#000}
+.lt-v2 .lt-name{margin-top:1mm}
+.lt-v2 .lt-sigspace{height:calc(var(--lt-sigspace) * 1mm)}
+.lt-v2 .lt-line{margin-top:4mm}
+/* an exceptional second page: the page grows and the printer paginates */
+.hr-paper:has(> .lt-content.lt-multi){height:auto;min-height:297mm;background-size:100% 297mm;background-repeat:no-repeat;background-position:top center}
+.lt-content.lt-multi{position:relative;min-height:297mm}
+/* the fit indicator above the page (not part of the letter) */
+.lt-fitbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);font-size:13px}
+.lt-fitbar[hidden]{display:none}
+.lt-fit-st{display:inline-flex;align-items:center;gap:8px;font-weight:600;min-width:0;flex:1 1 220px}
+.lt-fit-st i{flex:none;width:10px;height:10px;border-radius:50%;background:#16A34A}
+.lt-fit-st[data-s="near"] i{background:#F59E0B}.lt-fit-st[data-s="over"] i{background:#DC2626}.lt-fit-st[data-s="legacy"] i{background:var(--muted)}
+.lt-fit-st[data-s="over"] b{color:var(--danger)}
+.lt-fit-ctl{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.lt-fit-ctl>label{display:inline-flex;align-items:center;gap:6px}.lt-fit-ctl .select{width:auto;height:32px;min-width:96px}
+.lt-fit-adv{position:relative}.lt-fit-adv>summary{cursor:pointer;color:var(--accent);font-weight:600;list-style:none}.lt-fit-adv>summary::-webkit-details-marker{display:none}
+.lt-fit-adv>div{position:absolute;inset-inline-end:0;top:calc(100% + 6px);z-index:30;display:grid;grid-template-columns:1fr 1fr;gap:8px;width:300px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--surface);box-shadow:var(--shadow-lg)}
+.lt-fit-adv label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--ink-2)}.lt-fit-adv .input{height:32px}
+.lt-fit-adv .linkbtn{grid-column:1/-1;justify-self:start}
+@media print{.lt-fitbar{display:none!important}}

@@ -327,6 +327,18 @@
     [
       "^آخر حفظ: (.+)$",
       "Last saved: {1}"
+    ],
+    [
+      "^المحتوى يتجاوز صفحة واحدة \\((\\d+) صفحات\\) — اختصر المحتوى أو راجع إعدادات التنسيق$",
+      "Content runs past one page ({1} pages) — shorten it or review the layout settings"
+    ],
+    [
+      "^(\\d+) صفحات — صفحة ثانية مسموحة استثنائياً$",
+      "{1} pages — a second page allowed as an exception"
+    ],
+    [
+      "^المحتوى لا يتسع في صفحة واحدة ضمن الحدود المقروءة \\((\\d+) صفحات\\)\\. اختصر المحتوى أو راجع إعدادات التنسيق، أو تابع وستُطبع الصفحة الأولى فقط\\.$",
+      "The content doesn't fit on one page within readable limits ({1} pages). Shorten it or review the layout, or continue and only the first page will print."
     ]
   ],
   "strings": {
@@ -885,6 +897,28 @@
     "حُفظت بيانات الجمعية": "Association details saved",
     "حُذفت الجمعية": "Association deleted",
     "تعذّر الحذف": "Couldn't delete",
-    "الخطابات والوثائق الصادرة سابقاً لا تتأثر، لكنها لن تجد بيانات الجمعية عند إنشاء خطابات جديدة لها.": "Letters and documents issued before are not affected, but new letters will no longer find this association's details."
+    "الخطابات والوثائق الصادرة سابقاً لا تتأثر، لكنها لن تجد بيانات الجمعية عند إنشاء خطابات جديدة لها.": "Letters and documents issued before are not affected, but new letters will no longer find this association's details.",
+    "تنسيق الصفحة": "Page layout",
+    "احتواء في صفحة واحدة": "Fit to one page",
+    "السماح بصفحة ثانية استثنائياً": "Allow a second page as an exception",
+    "إعدادات التنسيق": "Layout settings",
+    "حجم خط المتن (pt)": "Body font size (pt)",
+    "تباعد الأسطر": "Line spacing",
+    "المسافة بين الفقرات (pt)": "Paragraph spacing (pt)",
+    "المسافة قبل الاعتماد (mm)": "Space before the approval block (mm)",
+    "استعادة التنسيق الافتراضي": "Restore the default layout",
+    "تطبيق التنسيق الجديد": "Apply the new layout",
+    "صفحة واحدة — التنسيق مناسب": "One page — layout fits",
+    "صفحة واحدة — قريب من الحد الأقصى": "One page — close to the limit",
+    "خطاب بتنسيق سابق: يبقى كما حُفظ": "Letter in an earlier layout: kept as saved",
+    "احتُوي الخطاب في صفحة واحدة": "The letter now fits on one page",
+    "استُعيد التنسيق الافتراضي (متوازن)": "Default layout restored (balanced)",
+    "تعذّر الاحتواء في صفحة واحدة ضمن الحدود المقروءة (خط 12pt على الأقل). اختصر المحتوى أو اسمح بصفحة ثانية": "Couldn't fit on one page within readable limits (12pt minimum). Shorten the content or allow a second page",
+    "تطبيق التنسيق الجديد على هذا الخطاب؟ يتغير شكل الصفحة (الخطوط والمسافات ومنطقة الاعتماد) عند حفظه.": "Apply the new layout to this letter? The page (fonts, spacing and the approval block) changes when saved.",
+    "تطبيق": "Apply",
+    "الهامش الأيمن": "Right margin",
+    "الهامش الأيسر": "Left margin",
+    "مسافة الأمان فوق التذييل": "Safety gap above the footer",
+    "الهامش العلوي يحجز ارتفاع الترويسة، والسفلي ارتفاع التذييل. مسافة الأمان تُترك فوق التذييل في الخطابات بالتنسيق الجديد فلا يصلها المتن ولا التوقيع ولا الختم.": "The top margin holds the header and the bottom margin the footer. The safety gap is kept above the footer in letters with the new layout, so no text, signature or stamp reaches it."
   }
 }

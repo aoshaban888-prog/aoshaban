@@ -313,7 +313,8 @@ ${HELLO}
   function repeatHtml(raw, v){
     const f = SF(raw);
     if (isAch(f) && window.Achievements){
-      const h = Achievements.html(arr(v[raw]).filter(rowFilled), achFmt(raw, v));
+      const fm = achFmt(raw, v); if (layout && layout.vars && fm.kashida){ const cap = +layout.vars.kash; if (cap <= 0) fm.kashida = false; else fm.degree = Math.min(+fm.degree || 2, cap); }
+      const h = Achievements.html(arr(v[raw]).filter(rowFilled), fm);
       return h ? `<span class="lt-v lt-list lt-long lt-achbox" data-f="${esc(raw)}">${h}</span>` : `<span class="lt-blank" data-f="${esc(raw)}">${esc(raw)}</span>`;
     }
     const items = arr(v[raw]).map(r => itemText(f, r)).filter(Boolean);
@@ -502,9 +503,9 @@ ${HELLO}
     return `<div class="lt-role">${esc(L.signRole || "")}</div><div class="lt-name">${esc(L.signName || "")}</div>` +
       (o.sig || o.stamp ? `<div class="lt-sigspace"></div>` : `<div class="lt-line">التوقيع: ...................................</div><div class="lt-stamp">الختم</div>`); };
   // signature and stamp on a layer over the whole page; on the editable page they can be dragged
-  function sealHtml(p, editable){
+  function sealHtml(p, editable, sk = 1){
     const o = sealOn(p); if (!o.sig && !o.stamp) return "";
-    const pos = p.sealPos, sz = p.sealSize || seal;
+    const pos = p.sealPos, sz0 = p.sealSize || seal, sz = { stampW: +sz0.stampW * sk, sigH: +sz0.sigH * sk };
     const handles = editable ? '<i class="h nw"></i><i class="h ne"></i><i class="h sw"></i><i class="h se"></i>' : "";
     const at = k => pos && pos[k + "X"] != null && !isNaN(pos[k + "X"]) ? `left:${pos[k + "X"]}mm;top:${pos[k + "Y"]}mm;` : null;
     const box = (k, src, alt, size) => { const a = at(k);
@@ -524,19 +525,29 @@ ${HELLO}
     return { x: ((sr.left + sr.right) / 2 - pr.left) / k / PX_MM, y: (y - pr.top) / k / PX_MM, k };
   }
   const baseOf = (key, w, h, A) => key === "sig" ? { x: A.x - w / 2, y: A.y + 1 } : { x: A.x - w * 1.05, y: A.y - h * 0.2 };
+  // new-layout letters: inside the reserved room under the name, the signature a little to the right and the stamp beside it
+  // on the left (they may touch, never the name or the role)
+  const baseOf2 = (key, w, h, A) => key === "sig" ? { x: A.x - w * .35, y: A.y + .5 } : { x: A.x - w * 1.12, y: A.y + .5 };
   function boxSize(b, A){ const r = b.getBoundingClientRect(); return { w: r.width / A.k / PX_MM, h: r.height / A.k / PX_MM }; }
   function placeSeal(paper){
     if (!paper) return;
     const A = anchorOf(paper); if (!A) return;
+    paper.querySelectorAll(".lt-sb:not([data-auto])").forEach(b => { const im = b.querySelector("img"); if (im && im.complete) clampSeal(paper, b, A); else if (im) im.addEventListener("load", () => clampSeal(paper, b, A), { once: true }); });
     paper.querySelectorAll(".lt-sb[data-auto]").forEach(b => {
       const key = b.dataset.k, img = b.querySelector("img");
       const place = () => {
-        const { w, h } = boxSize(b, A), base = baseOf(key, w, h, A);
+        const { w, h } = boxSize(b, A), base = (paper.querySelector(".lt-content.lt-v2") ? baseOf2 : baseOf)(key, w, h, A);
         b.style.left = (base.x + (+seal[key + "DX"] || 0)) + "mm"; b.style.top = (base.y + (+seal[key + "DY"] || 0)) + "mm";
         b.style.visibility = "";
       };
       if (img.complete && img.naturalWidth) place(); else img.addEventListener("load", place, { once: true });
     });
+  }
+  // new-layout letters: a signature or stamp box that would run into the footer's safety zone moves up
+  function clampSeal(paper, b, A){
+    const c = paper.querySelector(".lt-content.lt-v2"); if (!c || c.classList.contains("lt-multi")) return;
+    const limit = 297 - (parseFloat(c.dataset.pb) || 0), { h } = boxSize(b, A), top = parseFloat(b.style.top) || 0;
+    if (top + h > limit) b.style.top = Math.max(0, limit - h) + "mm";
   }
   function metaHtml(L){
     const d = parseDay(L.date);
@@ -568,6 +579,108 @@ ${HELLO}
       `<div class="lt-m lt-fl" style="font-size:${small}px">${esc(line3)}</div>`;
   }
   /* the whole A4 page; parts = { title, body, sign, hdr, ftr } (HTML), editable puts contenteditable on them */
+  /* ---------- page layout of new letters (A4, one page by default) ----------
+     A letter saved with `layout` uses this layout everywhere it is drawn (editor, preview, print, PDF): sizes in pt/mm as
+     CSS variables on .lt-content.lt-v2, the approval block on the physical left, a reserved space for the signature and
+     stamp, and a safety gap above the letterhead footer. Letters saved before (no layout) keep their look unless the
+     person applies the new layout to them.
+     layout = { preset: comfortable|balanced|compact, auto, allow2, vars: { fs, lh, pg, tg, cg, sg, tp, sk, kash } }
+       fs body size (pt) · lh line height · pg paragraph gap (pt) · tg title gap (mm) · cg closing gap (pt)
+       sg gap before the approval block (mm) · tp table cell padding (px) · sk signature/stamp scale · kash kashida cap
+     Smart fit: from the chosen preset, the gentlest changes come first (empty paragraphs, gaps, line height, the
+     approval block, the signature/stamp size, the kashida) and the body size last, never under 12pt. Nothing is cut,
+     hidden or deleted; when even that is not enough the editor says so and offers a second page as an exception. */
+  const LAY_PRESETS = {
+    comfortable: { fs: 15, lh: 1.6, pg: 6, tg: 7, cg: 5, sg: 6, tp: 4, sk: 1, kash: 3 },
+    balanced: { fs: 14, lh: 1.5, pg: 5, tg: 6, cg: 4, sg: 4, tp: 3.5, sk: 1, kash: 3 },
+    compact: { fs: 13, lh: 1.35, pg: 3, tg: 4, cg: 3, sg: 3, tp: 2.5, sk: .9, kash: 2 },
+  };
+  const LAY_MIN = { fs: 12, lh: 1.25, pg: 2, sk: .8 };
+  const newLayout = (preset = "balanced") => ({ preset, auto: true, allow2: false, vars: { ...LAY_PRESETS[preset] } });
+  let layout = newLayout();
+  const lower = (v, k, x) => { if (v[k] > x){ v[k] = x; return true; } return false; };
+  const FIT_STEPS = [
+    v => lower(v, "pg", 4), v => lower(v, "pg", 3), v => lower(v, "tg", 4), v => lower(v, "tg", 3), v => lower(v, "cg", 3), v => lower(v, "cg", 2),
+    v => lower(v, "tp", 2.5), v => lower(v, "tp", 2), v => lower(v, "lh", 1.45), v => lower(v, "lh", 1.4), v => lower(v, "lh", 1.35), v => lower(v, "lh", 1.3), v => lower(v, "lh", 1.25),
+    v => lower(v, "sg", 3), v => lower(v, "sg", 2), v => lower(v, "sk", .9), v => lower(v, "sk", .82), v => lower(v, "sk", .78),
+    Object.assign(v => lower(v, "kash", 1), { kash: true }), Object.assign(v => lower(v, "kash", 0), { kash: true }),
+    v => lower(v, "fs", 13.5), v => lower(v, "fs", 13), v => lower(v, "fs", 12.5), v => lower(v, "fs", 12),
+  ];
+  const layVars = v => `--lt-fs:${v.fs};--lt-lh:${v.lh};--lt-pg:${v.pg};--lt-tg:${v.tg};--lt-cg:${v.cg};--lt-sg:${v.sg};--lt-tp:${v.tp};`;
+  // the room below the name: the signature and the stamp side by side, the taller of the two (a round stamp is as tall as wide)
+  const sigSpace = (sz, sk) => Math.round((Math.max((+sz.sigH || 18), (+sz.stampW || 32) * .96) * (sk || 1) + 2) * 10) / 10;
+  function applyLayout(paper){
+    const c = paper && paper.querySelector(".lt-content.lt-v2"); if (!c || !layout) return null;
+    const v = layout.vars;
+    c.style.cssText = c.style.cssText.replace(/--lt-[a-z]+:[^;]*;?/g, "") + layVars(v);
+    c.style.setProperty("--lt-sigspace", sigSpace(seal, v.sk));
+    paper.querySelectorAll(".lt-sb.stamp").forEach(b => { b.style.width = (+seal.stampW * v.sk) + "mm"; });
+    paper.querySelectorAll(".lt-sb.sig").forEach(b => { b.style.height = (+seal.sigH * v.sk) + "mm"; });
+    c.classList.toggle("lt-multi", !!layout.allow2);
+    return c;
+  }
+  // how far the content runs past the start of the footer safety zone (the bottom padding), in px: the approval block
+  // is the last thing on the page, so its bottom edge is where the content ends
+  const overflow = c => { const sb = c.querySelector(".lt-signbox"), pb = parseFloat(getComputedStyle(c).paddingBottom) || 0; if (!sb) return c.scrollHeight - c.clientHeight; return Math.max(c.scrollHeight - c.clientHeight, sb.offsetTop + sb.offsetHeight - (c.clientHeight - pb)); };
+  // a paragraph with nothing in it takes no room (only while the letter needs the space)
+  const markEmpty = (c, on) => c.querySelectorAll(".lt-body > p").forEach(p => { const empty = !p.textContent.trim() && !p.querySelector("img,table,.lt-tbl"); p.classList.toggle("lt-emptyp", on && empty); });
+  function measure(c){
+    const over = overflow(c), mm = c.offsetHeight / 297, sb = c.querySelector(".lt-signbox"), body = c.querySelector(".lt-body");
+    const free = sb && body ? sb.offsetTop - (body.offsetTop + body.offsetHeight) : 0;
+    const pages = over > 1 ? Math.ceil((c.clientHeight + over) / c.clientHeight) : 1;
+    return { over, pages, freeMm: free / mm, state: over > 1 ? "over" : free / mm < 10 ? "near" : "ok" };
+  }
+  const imgsReady = el => Promise.all([...el.querySelectorAll("img")].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })));
+  let fitT = 0, fitting = false, lastFit = null;
+  const scheduleFit = (ms = 200) => { clearTimeout(fitT); fitT = setTimeout(() => runFit(false), ms); };
+  async function runFit(force){
+    const paper = $("hrPaper"), c = paper && paper.querySelector(".lt-content.lt-v2");
+    if (!c || !layout){ fitUI(null); return null; }
+    if (fitting) return lastFit; fitting = true;
+    try {
+      if (document.fonts && document.fonts.ready) await document.fonts.ready;
+      await imgsReady(paper);
+      if (layout.auto || force){
+        const before = layout.vars.kash;
+        layout.vars = { ...LAY_PRESETS[layout.preset] || LAY_PRESETS.balanced };
+        applyLayout(paper); markEmpty(c, false);
+        if (before !== layout.vars.kash) refreshFields(paper, vals(draft()));
+        if (overflow(c) > 1) markEmpty(c, true);
+        for (const step of FIT_STEPS){
+          if (layout.allow2 || overflow(c) <= 1) break;
+          if (step(layout.vars)){ applyLayout(paper); if (step.kash) refreshFields(paper, vals(draft())); }
+        }
+      } else { applyLayout(paper); markEmpty(c, overflow(c) > 1); }
+      placeSeal(paper);
+      lastFit = measure(c); fitUI(lastFit);
+      return lastFit;
+    } finally { fitting = false; }
+  }
+  // the indicator above the page (never part of the letter)
+  function fitUI(m){
+    const bar = $("hrFit"); if (!bar) return;
+    const legacy = !layout && !!$("hrPaper").querySelector(".lt-content");
+    bar.hidden = !$("hrPaper").querySelector(".lt-content");
+    const st = $("hrFitSt"), txt = $("hrFitT");
+    $("hrLayCtl").hidden = legacy; $("hrLayApply").hidden = !legacy;
+    if (legacy){ st.dataset.s = "legacy"; txt.textContent = "خطاب بتنسيق سابق: يبقى كما حُفظ"; return; }
+    if (!m) return;
+    $("hrLay").value = layout.preset;
+    st.dataset.s = layout.allow2 && m.state === "over" ? "near" : m.state;
+    txt.textContent = m.state === "over" ? (layout.allow2 ? `${m.pages} صفحات — صفحة ثانية مسموحة استثنائياً` : `المحتوى يتجاوز صفحة واحدة (${m.pages} صفحات) — اختصر المحتوى أو راجع إعدادات التنسيق`)
+      : m.state === "near" ? "صفحة واحدة — قريب من الحد الأقصى" : "صفحة واحدة — التنسيق مناسب";
+    $("hrFitBtn").hidden = !(m.state === "over" && !layout.allow2) && layout.auto;
+    $("hrAllow2Wrap").hidden = !(m.state === "over" || layout.allow2); $("hrAllow2").checked = !!layout.allow2;
+    const v = layout.vars; [["hrLfs", "fs"], ["hrLlh", "lh"], ["hrLpg", "pg"], ["hrLsg", "sg"]].forEach(([id, k]) => { const el = $(id); if (el && document.activeElement !== el) el.value = v[k]; });
+  }
+  // before printing, saving or submitting: say it if the letter runs past one page
+  async function pageOk(){
+    if (!layout) return true;
+    const m = await runFit(false);
+    if (!m || m.state !== "over" || layout.allow2) return true;
+    return UI.confirm(`المحتوى لا يتسع في صفحة واحدة ضمن الحدود المقروءة (${m.pages} صفحات). اختصر المحتوى أو راجع إعدادات التنسيق، أو تابع وستُطبع الصفحة الأولى فقط.`, { ok: "متابعة" });
+  }
+
   function paperInner(L, head, parts, editable, sealEditable = editable){
     const ce = editable ? ' contenteditable="true" spellcheck="false"' : "";
     const m = (head && head.margins) || { top: 22, bottom: 22, side: 20 };
@@ -576,8 +689,11 @@ ${HELLO}
     const ftr = parts.showFtr !== false && (parts.ftr || editable) ? `<div class="lt-ftr" style="bottom:6mm;inset-inline:${m.side}mm;min-height:${Math.max(8, m.bottom - 10)}mm"${ce} data-ph="تذييل أسفل الصفحة">${parts.ftr || ""}</div>` : "";
     const frame = fr ? `<div class="lt-frame" style="top:${fr.y}mm;left:${fr.x}mm;width:${fr.w}mm"><img src="${fr.image}" alt=""><div class="lt-frame-t" style="padding:${fr.padTop}mm ${fr.padSide}mm 0;font-size:${fr.fontSize}px">${frameHtml(L, fr)}</div></div>` : "";
     const plainHead = !fr ? `<header class="lt-head">${head && head.bg ? "<span></span>" : `<div class="lt-org">${esc(L.assoc || "")}</div>`}<div class="lt-meta">${metaHtml(L)}</div></header>` : "";
-    return `${hdr}${frame}<div class="lt-content" style="padding:${m.top}mm ${m.side}mm ${m.bottom}mm">${plainHead}
-      <h2 class="lt-title"${ce}>${parts.title}</h2><div class="lt-body"${ce}>${parts.body}</div><div class="lt-signbox"><footer class="lt-sign"${ce}>${parts.sign}</footer></div></div>${ftr}${sealHtml(parts, sealEditable)}`;
+    const lay = L.layout && L.layout.vars ? L.layout : null;
+    const mr = m.right ?? m.side, ml = m.left ?? m.side, safe = m.safe ?? 10, pb = (+m.bottom || 0) + (lay ? +safe : 0);
+    const cs = lay ? `padding:${m.top}mm ${mr}mm ${pb}mm ${ml}mm;${layVars(lay.vars)}--lt-sigspace:${sigSpace(parts.sealSize || seal, lay.vars.sk)}` : `padding:${m.top}mm ${m.side}mm ${m.bottom}mm`;
+    return `${hdr}${frame}<div class="lt-content${lay ? " lt-v2" + (lay.allow2 ? " lt-multi" : "") : ""}" data-pb="${pb}" style="${cs}">${plainHead}
+      <h2 class="lt-title"${ce}>${parts.title}</h2><div class="lt-body"${ce}>${parts.body}</div><div class="lt-signbox"><footer class="lt-sign"${ce}>${parts.sign}</footer></div></div>${ftr}${sealHtml(parts, sealEditable, lay ? lay.vars.sk : 1)}`;
   }
   const paperStyle = head => head && head.bg ? `background-image:url("${head.bg}")` : "";
 
@@ -591,7 +707,7 @@ ${HELLO}
     const fields = Object.fromEntries(fieldsOf(tb).flatMap(f => f === RECIP ? [[f, values[f] || ""], [f + "#p", values[f + "#p"] ?? "السادة"], ...(values[f + "#s"] != null ? [[f + "#s", values[f + "#s"]]] : [])] : [[f, values[f] ?? defs[f] ?? (f === CLOSING ? CLOSINGS[0] : "")]]));
     if (SCH){ SCH.fields.forEach(f => { if (f.type !== "closing") fields[f.id] = values[f.id] ?? defOf(f); if (isAch(f) && values[f.id + "#fmt"]) fields[f.id + "#fmt"] = values[f.id + "#fmt"]; }); fields[SCH.ctxField || DYN_CTX_FIELD] = cx.id; }
     return { ref: editingLetter && editingLetter.kind !== "request" ? editingLetter.ref : undefined, title: t.title, body: tb, html: cx ? !!cx.html : !!t.html, templateId: t.id || "", headId: $("hrHead").value || "", assoc: $("hrAssoc").value.trim(), date: $("hrDate").value || ymd(new Date()),
-             fields, signName: $("hrSignName").value.trim(), signRole: $("hrSignRole").value.trim(), showSig: !pendSign() && $("hrShowSig").checked, showStamp: !pendSign() && $("hrShowStamp").checked };
+             fields, layout: layout ? JSON.parse(JSON.stringify(layout)) : null, signName: $("hrSignName").value.trim(), signRole: $("hrSignRole").value.trim(), showSig: !pendSign() && $("hrShowSig").checked, showStamp: !pendSign() && $("hrShowStamp").checked };
   }
   const vals = L => ({ ...L.fields, [ASSOC_FIELD]: L.assoc, "صفة المعتمد": L.signRole, "اسم المعتمد": L.signName });
   function headParts(head){ return { hdr: head ? head.hdr || "" : "", ftr: head ? head.ftr || "" : "" }; }
@@ -609,6 +725,7 @@ ${HELLO}
       refreshFields(paper, vals(L));
       refreshConds(paper, vals(L));
       lastVals = vals(L);
+      scheduleFit();
       return;
     }
     const keep = force === "head" || force === "sign" ? grab() : null;
@@ -625,6 +742,7 @@ ${HELLO}
     refreshConds(paper, vals(L));
     fit(); placeSeal(paper);
     lastVals = vals(L);
+    scheduleFit(60);
   }
   // letters edited before values were locked: a field whose piece is gone is found again by its old text
   let lastVals = null;
@@ -667,7 +785,15 @@ ${HELLO}
     lastVals = v;
   }
   $("hrPaper").addEventListener("input", syncFromPaper);
+  $("hrPaper").addEventListener("input", () => scheduleFit(400));
   $("hrPaper").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.closest && e.target.closest(".lt-in")) e.preventDefault(); });
+  $("hrLay").addEventListener("change", e => { if (!layout) return; layout.preset = e.target.value; layout.auto = true; runFit(true); });
+  $("hrFitBtn").addEventListener("click", () => { if (!layout) return; layout.auto = true; layout.allow2 = false; runFit(true).then(m => { if (m && m.state === "over") UI.toast("تعذّر الاحتواء في صفحة واحدة ضمن الحدود المقروءة (خط 12pt على الأقل). اختصر المحتوى أو اسمح بصفحة ثانية", "err"); else UI.toast("احتُوي الخطاب في صفحة واحدة"); }); });
+  $("hrLayReset").addEventListener("click", () => { if (!layout) return; layout = newLayout("balanced"); runFit(true); UI.toast("استُعيد التنسيق الافتراضي (متوازن)"); });
+  $("hrAllow2").addEventListener("change", e => { if (!layout) return; layout.allow2 = e.target.checked; runFit(true); });
+  $("hrLayApply").addEventListener("click", async () => { if (!(await UI.confirm("تطبيق التنسيق الجديد على هذا الخطاب؟ يتغير شكل الصفحة (الخطوط والمسافات ومنطقة الاعتماد) عند حفظه.", { ok: "تطبيق" }))) return; layout = newLayout("balanced"); renderPaper("head"); });
+  // advanced: the values themselves (the smart fit stops changing them until «احتواء في صفحة واحدة» is pressed)
+  [["hrLfs", "fs", 12, 18], ["hrLlh", "lh", 1.2, 2], ["hrLpg", "pg", 0, 12], ["hrLsg", "sg", 0, 15]].forEach(([id, k, lo, hi]) => $(id).addEventListener("change", e => { if (!layout) return; const x = Math.min(hi, Math.max(lo, +e.target.value || lo)); e.target.value = x; layout.vars[k] = x; layout.auto = false; runFit(false); }));
   // clicking a value on the page opens its box in the form
   $("hrPaper").addEventListener("click", e => {
     const el = e.target.closest("[data-f]"); if (!el || !el.closest(".lt-body,.lt-frame-t")) return;
@@ -1232,7 +1358,9 @@ ${HELLO}
       await new Promise(r => setTimeout(r, 120));
       const canvas = await html2canvas(paper, { scale: 2, backgroundColor: "#ffffff", useCORS: true, logging: false });
       const pdf = new window.jspdf.jsPDF({ unit: "mm", format: "a4", orientation: "portrait", compress: true });
-      pdf.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, 210, 297);
+      const pageH = canvas.width * 297 / 210;
+      if (canvas.height <= pageH + 4) pdf.addImage(canvas.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, 210, 297);
+      else for (let y = 0, i = 0; y < canvas.height - 4; y += pageH, i++){ const s = document.createElement("canvas"); s.width = canvas.width; s.height = Math.min(pageH, canvas.height - y); const g = s.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, s.width, s.height); g.drawImage(canvas, 0, -y); if (i) pdf.addPage(); pdf.addImage(s.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, 210, s.height * 210 / s.width); }
       pdf.save(pdfName(L));
       host.remove();
       UI.toast("حُفظ ملف PDF");
@@ -1302,6 +1430,7 @@ ${HELLO}
     if (!canIssue){ UI.alert("صلاحيتك رفع الخطاب للاعتماد. استخدم «رفع للاعتماد»."); return; }
     const t = curTpl(); if (!t){ msg("اختر نوع الخطاب", "err"); return; }
     if (schOf(t) && !(await dynOk())) return;
+    if (!(await pageOk())) return;
     const L = draft();
     if (!L.assoc && !curHead()){ msg("اكتب اسم الجمعية أو اختر كليشة", "err"); $("hrAssoc").focus(); return; }
     const btn = $("hrSave"); btn.disabled = true; msg("جارٍ الحفظ…");
@@ -1345,6 +1474,7 @@ ${HELLO}
 
   /* ---------- editing an issued letter ---------- */
   function setEditing(l){
+    if (!l && !layout) layout = newLayout(); // a new letter always starts with the new page layout
     editingLetter = l;
     const req = !!(l && l.kind === "request");
     $("hrEditing").hidden = !l;
@@ -1365,6 +1495,7 @@ ${HELLO}
     if (l.signRole != null) $("hrSignRole").value = l.signRole; if (l.signName != null) $("hrSignName").value = l.signName;
     $("hrShowSig").checked = l.showSig !== false; $("hrShowStamp").checked = l.showStamp !== false;
     Object.keys(values).forEach(k => delete values[k]); Object.assign(values, l.fields || {});
+    layout = l.layout && l.layout.vars ? JSON.parse(JSON.stringify(l.layout)) : null;
     if (l.parts){ showHdr = l.parts.showHdr !== false; showFtr = l.parts.showFtr !== false; }
     setEditing(opts && opts.request ? { kind: "request", label: opts.label, saveText: opts.saveText, onSave: opts.onSave } : l); setTab("new"); renderFields();
     if (l.parts){
@@ -1373,7 +1504,7 @@ ${HELLO}
       paper.setAttribute("style", paperStyle(head));
       paper.innerHTML = paperInner(draft(), head, { ...l.parts, title: clean(l.parts.title), body: clean(l.parts.body), sign: clean(l.parts.sign), hdr: clean(l.parts.hdr), ftr: clean(l.parts.ftr), sealPos: null, sealSize: null }, P.editText, P.seal);
       refreshConds(paper, vals(draft()));
-      setManual(true); fit(); placeSeal(paper);
+      setManual(true); fit(); placeSeal(paper); scheduleFit(60);
     } else { setManual(false); renderPaper(true); }
     msg(""); window.scrollTo(0, 0);
   }
@@ -1439,7 +1570,7 @@ ${HELLO}
     enableSubmit(v){ submitOn = !!v; setEditing(editingLetter); },
     templates: () => templates.filter(t => !String(t.id).startsWith("local") && !String(t.id).startsWith("letter-")),
   };
-  $("hrSubmit").addEventListener("click", async () => { if (schOf(curTpl()) && !(await dynOk())) return; if (window.Requests && db) window.Requests.submit(window.HRLetters.snapshot()); else UI.alert("سجّل الدخول لرفع الطلب"); });
+  $("hrSubmit").addEventListener("click", async () => { if (schOf(curTpl()) && !(await dynOk())) return; if (!(await pageOk())) return; if (window.Requests && db) window.Requests.submit(window.HRLetters.snapshot()); else UI.alert("سجّل الدخول لرفع الطلب"); });
 
   /* ---------- log ---------- */
   const picked = new Set();
@@ -1638,7 +1769,7 @@ ${HELLO}
 
   /* ---------- letterheads (الكليشات) ---------- */
   let hEdit = null, hDraft = null;
-  const HDEF = () => ({ name: "", bg: "", hdr: "", ftr: "", margins: { top: 45, bottom: 30, side: 20 }, frame: { image: "", x: 15, y: 15, w: 60, padTop: 8, padSide: 6, fontSize: 12 } });
+  const HDEF = () => ({ name: "", bg: "", hdr: "", ftr: "", margins: { top: 45, bottom: 30, side: 20, right: 20, left: 20, safe: 10 }, frame: { image: "", x: 15, y: 15, w: 60, padTop: 8, padSide: 6, fontSize: 12 } });
   function renderHeads(){
     const ul = $("hdList"); if (!ul) return; ul.innerHTML = "";
     $("hdEmpty").hidden = heads.length > 0 || !db;
@@ -1659,9 +1790,12 @@ ${HELLO}
     if (!db){ UI.alert("سجّل الدخول لإضافة الكليشات"); return; }
     hEdit = h || null;
     const d = HDEF(); hDraft = h ? { ...d, ...h, margins: { ...d.margins, ...(h.margins || {}) }, frame: { ...d.frame, ...(h.frame || {}) } } : d;
+    // letterheads saved before: right and left start from the old side margin
+    if (h && h.margins){ if (h.margins.right == null) hDraft.margins.right = h.margins.side ?? d.margins.side; if (h.margins.left == null) hDraft.margins.left = h.margins.side ?? d.margins.side; }
+    hDraft.margins.side = hDraft.margins.right;
     $("hdHead").textContent = h ? "تعديل الكليشة" : "كليشة جديدة";
     $("hdName").value = hDraft.name; $("hdHdr").value = htmlToText(hDraft.hdr); $("hdFtr").value = htmlToText(hDraft.ftr);
-    [["hdMt", "margins", "top"], ["hdMb", "margins", "bottom"], ["hdMs", "margins", "side"], ["hdFx", "frame", "x"], ["hdFy", "frame", "y"], ["hdFw", "frame", "w"], ["hdFpt", "frame", "padTop"], ["hdFps", "frame", "padSide"], ["hdFfs", "frame", "fontSize"]]
+    [["hdMt", "margins", "top"], ["hdMb", "margins", "bottom"], ["hdMs", "margins", "right"], ["hdMl", "margins", "left"], ["hdMsafe", "margins", "safe"], ["hdFx", "frame", "x"], ["hdFy", "frame", "y"], ["hdFw", "frame", "w"], ["hdFpt", "frame", "padTop"], ["hdFps", "frame", "padSide"], ["hdFfs", "frame", "fontSize"]]
       .forEach(([id, g, k]) => { $(id).value = hDraft[g][k]; $(id + "v").textContent = hDraft[g][k] + (g === "frame" && k === "fontSize" ? "px" : "mm"); });
     $("hdEditor").hidden = false; $("hdName").focus(); renderHeadPreview();
   }
@@ -1697,7 +1831,7 @@ ${HELLO}
   $("hdName").addEventListener("input", e => { hDraft.name = e.target.value; });
   $("hdHdr").addEventListener("input", e => { hDraft.hdr = textToHtml(e.target.value); renderHeadPreview(); });
   $("hdFtr").addEventListener("input", e => { hDraft.ftr = textToHtml(e.target.value); renderHeadPreview(); });
-  [["hdMt", "margins", "top"], ["hdMb", "margins", "bottom"], ["hdMs", "margins", "side"], ["hdFx", "frame", "x"], ["hdFy", "frame", "y"], ["hdFw", "frame", "w"], ["hdFpt", "frame", "padTop"], ["hdFps", "frame", "padSide"], ["hdFfs", "frame", "fontSize"]]
+  [["hdMt", "margins", "top"], ["hdMb", "margins", "bottom"], ["hdMs", "margins", "right"], ["hdMl", "margins", "left"], ["hdMsafe", "margins", "safe"], ["hdFx", "frame", "x"], ["hdFy", "frame", "y"], ["hdFw", "frame", "w"], ["hdFpt", "frame", "padTop"], ["hdFps", "frame", "padSide"], ["hdFfs", "frame", "fontSize"]]
     .forEach(([id, g, k]) => $(id).addEventListener("input", e => { hDraft[g][k] = +e.target.value; $(id + "v").textContent = e.target.value + (g === "frame" && k === "fontSize" ? "px" : "mm"); renderHeadPreview(); }));
   $("hdForm").addEventListener("submit", async e => {
     e.preventDefault();
