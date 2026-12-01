@@ -161,7 +161,9 @@
         <label class="ig-f"><span>رقم الاجتماع</span><input class="input" data-k="number" value="${esc(m.number || "")}" placeholder="مثال: 3/2026"></label>
         <label class="ig-f"><span>الحالة</span><select class="select" data-k="status">${Object.entries(MEET_ST).map(([k, [l]]) => `<option value="${k}"${k === m.status ? " selected" : ""}>${l}</option>`).join("")}</select></label>
         <label class="ig-f"><span>التاريخ</span><input class="input" type="date" data-k="date" value="${esc(m.date || "")}"></label>
-        <label class="ig-f"><span>الوقت</span><input class="input" type="time" data-k="time" value="${esc(m.time || "")}"></label>
+        <label class="ig-f"><span>وقت البداية</span><input class="input" type="time" data-k="time" value="${esc(m.time || "")}"></label>
+        <label class="ig-f"><span>وقت الانتهاء</span><input class="input" type="time" data-k="endTime" value="${esc(m.endTime || "")}"></label>
+        <label class="ig-f"><span>ترتيب الدورة <i>(في محضر مجلس الإدارة)</i></span><input class="input" data-k="session" value="${esc(m.session || "")}" placeholder="الأولى"></label>
         <label class="ig-f as-wide"><span>المكان أو رابط الاجتماع</span><input class="input" data-k="place" value="${esc(m.place || "")}"></label>
       </div>`)}
       ${window.MeetAtt ? MeetAtt.sections(ctx, isOpen) : ""}
@@ -171,6 +173,7 @@
         <datalist id="mtPeople">${people.map(p => `<option value="${esc(p.email)}">${esc(p.name || "")}</option>`).join("")}</datalist>
         <div class="og-decs">${(m.decisions || []).map((d, i) => { const [sl, sc] = decisionState(d); return `<div class="og-dec" data-i="${i}">
           <span class="og-dn">${i + 1}</span>
+          <input class="input og-dtopic" data-d="topic" placeholder="المحور" value="${esc(d.topic || "")}" aria-label="المحور">
           <textarea class="input" rows="2" data-d="text" placeholder="نص القرار">${esc(d.text || "")}</textarea>
           <input class="input" data-d="owner" list="mtPeople" placeholder="المسؤول" value="${esc(d.owner || "")}">
           <input class="input" type="date" data-d="due" value="${esc(d.due || "")}" aria-label="موعد التنفيذ">
@@ -190,12 +193,12 @@
     const m = mt.data;
     if (!m.assocId){ UI.toast("اختر الجمعية", "err"); return false; }
     const now = new Date().toISOString();
-    const data = { assocId: m.assocId, type: m.type || MEET_TYPES[0], number: (m.number || "").trim(), status: MEET_ST[m.status] ? m.status : "planned", date: m.date || null, time: m.time || "", place: (m.place || "").trim(),
+    const data = { assocId: m.assocId, type: m.type || MEET_TYPES[0], number: (m.number || "").trim(), status: MEET_ST[m.status] ? m.status : "planned", date: m.date || null, time: m.time || "", endTime: m.endTime || "", session: (m.session || "").trim(), place: (m.place || "").trim(),
       attendees: m.attendees || "", absent: m.absent || "", agenda: m.agenda || "", minutes: m.minutes || "", file: m.file || null,
       // the attendance as it was on the day (names, roles, term, statuses) and its counts
       headId: m.headId || "", ...docSnap(m),
       attendance: m.attendance && window.MeetAtt ? { ...MeetAtt.clean(m.attendance), result: MeetAtt.result(m.attendance, window.Assocs && Assocs.byId(m.assocId), m.type) } : (m.attendance || null),
-      decisions: (m.decisions || []).filter(d => (d.text || "").trim() || d.taskId).map(d => ({ id: d.id || uid("q"), text: (d.text || "").trim(), owner: (d.owner || "").trim(), due: d.due || null, taskId: d.taskId || null, done: !!d.done })),
+      decisions: (m.decisions || []).filter(d => (d.text || "").trim() || d.taskId).map(d => ({ id: d.id || uid("q"), topic: (d.topic || "").trim(), text: (d.text || "").trim(), owner: (d.owner || "").trim(), due: d.due || null, taskId: d.taskId || null, done: !!d.done })),
       updatedAt: now, updatedBy: me };
     try {
       if (mt.id) await db.collection("meetings").doc(mt.id).set(data, { merge: true });
@@ -246,14 +249,43 @@
   // at approval: which letterhead, which version and which margins (later changes to the letterhead are noticed)
   function docSnap(m){
     if (m.status !== "approved") return {};
+    const stored = m.id ? meets.find(x => x.id === m.id) : null, was = !!(stored && stored.status === "approved");
     const h = headOf({ ...m, doc: null }), id = h ? h.id : "none";
-    if (m.doc && m.doc.headId === id) return { doc: m.doc };
-    return { doc: { headId: id, headName: h ? h.name || "" : "", headVer: h ? h.updatedAt || "" : "", margins: h ? h.margins || null : null, at: new Date().toISOString(), by: me } };
+    // minutes already approved keep their template (none for those approved before templates: the standard output stays)
+    const tpl = was ? ((stored.doc && stored.doc.tpl) || null) : window.MinutesTpl ? MinutesTpl.snap(MinutesTpl.forType(m.type || "اجتماع آخر")) : null;
+    const base = was && m.doc && m.doc.headId === id ? m.doc : { headId: id, headName: h ? h.name || "" : "", headVer: h ? h.updatedAt || "" : "", margins: h ? h.margins || null : null, at: new Date().toISOString(), by: me };
+    return { doc: { ...base, tpl } };
   }
   const nz = s => String(s ?? "").trim();
   const lines = s => String(s || "").split("\n").map(x => x.trim()).filter(Boolean);
   const tm = t => (t && window.NasaqTimePicker ? NasaqTimePicker.format(t).replace(/[⁦-⁩]/g, "") : t || "");
-  function minutesDoc(m){
+  // the data a minutes template can use (js/minutes-tpl.js lists them)
+  function minutesCtx(m, a){
+    const d = isDay(m.date) ? new Date(m.date + "T12:00:00") : null;
+    const F = (cal, o) => new Intl.DateTimeFormat(`ar-SA-u-ca-${cal}-nu-latn`, { timeZone: "Asia/Riyadh", ...o });
+    const hp = d ? F("islamic-umalqura", { day: "2-digit", month: "2-digit", year: "numeric" }).formatToParts(d) : [], hg = k => (hp.find(x => x.type === k) || {}).value || "";
+    const t12 = t => { const p = /^(\d{2}):(\d{2})/.exec(t || ""); if (!p) return ""; const h = +p[1]; return `${h % 12 || 12}:${p[2]}${h < 12 ? "ص" : "م"}`; };
+    const att = m.attendance, ms = (att && att.members) || [], by = s => ms.filter(x => x.status === s);
+    const row = x => ({ "الاسم": x.name || "", "المنصب": x.role || "", "الملاحظة": x.note || "", "سبب_الاعتذار": x.note || "" });
+    const st = att && window.MeetAtt ? MeetAtt.stats(att) : null, q = att && window.MeetAtt ? MeetAtt.quorum(att, a, m.type) : null;
+    const chair = ms.find(x => /رئيس/.test(x.role || "") && !/نائب/.test(x.role || ""));
+    const ag = lines(m.agenda);
+    return {
+      scalars: { "اليوم": d ? F("gregory", { weekday: "long" }).format(d) : "", "التاريخ_الهجري": d ? `${hg("day")}/${hg("month")}/${hg("year")}هـ` : "", "التاريخ_الميلادي": d ? `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}م` : "",
+        "التاريخ_الكامل": d ? `${F("islamic-umalqura", { day: "numeric", month: "long", year: "numeric" }).format(d).replace(/\s*هـ$/, "")} هـ، الموافق ${F("gregory", { day: "numeric", month: "long", year: "numeric" }).format(d)} م` : "",
+        "السنة": d ? String(d.getFullYear()) : "", "السنة_الهجرية": hg("year"), "رقم_الاجتماع": m.number || "", "نوع_الاجتماع": m.type || "", "ترتيب_الدورة": nz(m.session) || "الأولى",
+        "اسم_الجمعية": a ? a.name || "" : "", "مقر_الجمعية": a ? a.name || "" : "", "مكان_الاجتماع": m.place || "", "وقت_البداية": t12(m.time), "وقت_النهاية": t12(m.endTime),
+        "رئيس_المجلس": chair ? chair.name : (a && a.chairman) || "", "عدد_المؤهلين": st ? String(st.total) : "", "عدد_الحاضرين": st ? String(st.present) : "", "عدد_المعتذرين": st ? String(st.excused) : "", "عدد_الغائبين": st ? String(st.absent) : "",
+        "نسبة_الحضور": st ? st.pct + "%" : "", "حالة_النصاب": q ? { met: "مكتمل", notmet: "غير مكتمل", review: "يحتاج إلى مراجعة" }[q.state] : "", "المحضر_والمناقشات": m.minutes || "" },
+      lists: {
+        "الحاضرون": att ? by("present").map(row) : lines(m.attendees).map(n => ({ "الاسم": n })), "المعتذرون": att ? by("excused").map(row) : lines(m.absent).map(n => ({ "الاسم": n })), "الغائبون": by("absent").map(row),
+        "المدعوون": ((att && att.guests) || []).filter(g => g.status !== "absent" && g.status !== "excused").map(g => ({ "الاسم": g.name, "الصفة": g.role, "الجهة": g.org, "المنصب": g.role })),
+        "القرارات": (m.decisions || []).filter(x => nz(x.text)).map((x, i) => ({ "المحور": nz(x.topic) || ag[i] || "", "القرار": x.text, "المسؤول": x.owner && T() && T().personName ? T().personName(x.owner) : x.owner || "", "الموعد": isDay(x.due) ? fmtG(x.due) : "" })),
+        "بنود_الأعمال": ag.map(x => ({ "البند": x })), "فقرات_المحضر": lines(m.minutes).map(x => ({ "النص": x })),
+      },
+    };
+  }
+  function minutesDoc(m, tplOverride){
     const D = window.NasaqDoc, a = window.Assocs && Assocs.byId(m.assocId), head = headOf(m), notes = [];
     const id = m.status === "approved" && m.doc && m.doc.headId ? m.doc.headId : m.headId;
     if (!head) notes.push(id === "none" ? "المحضر دون كليشة حسب الاختيار." : id ? "الكليشة المختارة لم تعد موجودة؛ يظهر المحضر دون كليشة." : D.noHeadReason(a));
@@ -278,7 +310,12 @@
     html += `<h2 class="nd-keepnext">التوقيعات والاعتماد</h2><div class="nd-sign"><div class="nd-sg"><b>أمين الاجتماع</b><span class="nd-sn">&nbsp;</span><span class="nd-sl">التوقيع</span></div><div class="nd-sg nd-sg-ap"><b>${esc(apRole)}</b><span class="nd-sn">${esc(apName) || "&nbsp;"}</span><span class="nd-sl">التوقيع</span></div></div>`;
     const logo = a && a.logo && a.logo.url;
     const plainHead = `<div class="nd-plain">${logo ? `<img src="${esc(logo)}" alt="">` : ""}<b>${esc(a ? a.name : "")}</b></div>`;
-    return { head, html, plainHead, notes, L: { date: m.date, ref: m.number || "—", fields: { "الجهة الموجه لها": title } } };
+    // the template of the meeting type (approved minutes: the one they were approved on); its own sizes and class
+    const MT = window.MinutesTpl, stored = m.id ? meets.find(x => x.id === m.id) : null;
+    const tpl = tplOverride || (MT ? MT.forMeeting(m, stored) : null);
+    let out = html, cls = "";
+    if (tpl && MT){ out = MT.render(tpl, { ...minutesCtx(m, a), generic: html }); cls = MT.ensureCss(tpl); }
+    return { head, html: out, cls, tpl, plainHead, notes, L: { date: m.date, ref: m.number || "—", fields: { "الجهة الموجه لها": title } } };
   }
   const docName = m => `محضر ${m.type || "اجتماع"}${m.number ? " " + String(m.number).replace("/", "-") : ""}${isDay(m.date) ? " " + m.date : ""}`;
   // from the form as it is now (unsaved changes included): nothing is saved or approved by previewing, printing or saving a PDF
@@ -295,13 +332,14 @@
     $("mtNew").hidden = !can || !!mt;
     if (bar) bar.setVisible(!!mt && can);
     if (!db){ box.innerHTML = '<p class="muted-text">سجّل الدخول لعرض الاجتماعات</p>'; return; }
-    if (mt){ box.innerHTML = meetingForm(); return; }
+    if (mt){ if (window.MinutesTpl) MinutesTpl.hide(); box.innerHTML = meetingForm(); return; }
     const list = meets.filter(m => !mAssoc || m.assocId === mAssoc).sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
     const decs = list.flatMap(m => (m.decisions || []).map(d => ({ m, d })));
     const open = decs.filter(x => !decisionDone(x.d)).length;
     box.innerHTML = `<div class="rq-filters"><select class="select" id="mtAssoc" aria-label="الجمعية"><option value="">كل الجمعيات</option>${A().map(a => `<option value="${esc(a.id)}"${a.id === mAssoc ? " selected" : ""}>${esc(a.name)}</option>`).join("")}</select>
-      <div class="fu-tabs og-tabs"><button type="button" data-mt="list" aria-pressed="${mtab === "list"}">الاجتماعات <i>${list.length}</i></button><button type="button" data-mt="dec" aria-pressed="${mtab === "dec"}">سجل القرارات <i>${open}</i></button></div></div>
-      ${mtab === "list" ? meetingsList(list, !mAssoc) : decisionsLog(decs)}`;
+      <div class="fu-tabs og-tabs"><button type="button" data-mt="list" aria-pressed="${mtab === "list"}">الاجتماعات <i>${list.length}</i></button><button type="button" data-mt="dec" aria-pressed="${mtab === "dec"}">سجل القرارات <i>${open}</i></button>${window.MinutesTpl ? `<button type="button" data-mt="tpl" aria-pressed="${mtab === "tpl"}">قوالب المحاضر</button>` : ""}</div></div>
+      ${mtab === "tpl" && window.MinutesTpl ? MinutesTpl.tab() : mtab === "list" ? meetingsList(list, !mAssoc) : decisionsLog(decs)}`;
+    if (mtab !== "tpl" && window.MinutesTpl) MinutesTpl.hide();
   }
   function meetingsList(list, showAssoc){
     if (!list.length) return `<p class="ig-empty">لا توجد اجتماعات مسجّلة.${can ? " ابدأ بزر «اجتماع جديد»." : ""}</p>`;
@@ -492,6 +530,12 @@
   }) : null;
   if (bar) bar.setVisible(false);
   if (window.MeetAtt) MeetAtt.attach({ ctx: mctx, mark: () => markM() });
+  if (window.MinutesTpl) MinutesTpl.hook({ me: () => me, docFor: t => {
+    const ty = (t.types || [])[0], real = meets.filter(x => !ty || x.type === ty).sort((x, y) => String(y.date || "").localeCompare(String(x.date || "")))[0];
+    const m = real ? JSON.parse(JSON.stringify(real)) : { assocId: (A()[0] || {}).id || "", type: ty || "اجتماع آخر", number: "1/2026", date: today(), time: "17:00", endTime: "18:00", decisions: [], agenda: "", minutes: "" };
+    return minutesDoc(m, t);
+  } });
+  window.addEventListener("app:minutes-tpl", () => { if (window.NasaqDoc && NasaqDoc.isOpen()) NasaqDoc.refresh(); });
   document.addEventListener("toggle", e => { const d = e.target; if (mt && d.matches && d.matches("#mtView details[data-sec]")) (mt.ui ||= {})[d.dataset.sec] = d.open; }, true);
   $("dlNew") && $("dlNew").addEventListener("click", () => editDoc(null, { assocId: dAssoc }));
   window.addEventListener("beforeunload", e => { if (mt && mt.dirty) e.preventDefault(); });

@@ -3062,3 +3062,10 @@ body.ndv-open{overflow:hidden}
 @media (max-width:760px){.ndv-acts .btn span,.og-mact .btn span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.ndv-bar{gap:6px 8px;padding:8px 10px}.ndv-bar h2{flex-basis:100%}}
 .nd-c p.nd-split{text-align-last:justify}
 .ndv-acts .btn.ghost{border:1px solid var(--line)}
+.og-dec{grid-template-columns:28px 150px minmax(0,1fr) 170px 150px auto 32px}
+@media (max-width:900px){.og-dec{grid-template-columns:28px minmax(0,1fr) 32px}}
+.mtp-t td small{display:block;color:var(--muted)}.mtp-t .select{width:auto;max-width:100%;height:34px;padding-block:0;line-height:normal}
+.mtp-ed{margin-top:12px;padding:16px}.mtp-types{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px}
+.mtp-code{font-family:var(--font-mono);font-size:12.5px;line-height:1.6;direction:ltr;text-align:left;white-space:pre}
+.mtp-help{border:1px dashed var(--line);border-radius:10px;padding:8px 12px}.mtp-help summary{cursor:pointer;font-size:13px}.mtp-fields{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0;font-size:12px;align-items:center}
+.mtp-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}.mtp-acts .spacer{flex:1}

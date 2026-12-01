@@ -52,18 +52,18 @@
     if (window.HRLetters && HRLetters.headShell) return HRLetters.headShell(head, L || {});
     const m = { ...HEAD_M, ...(head.margins || {}) }; return { margins: { ...m, right: m.right ?? m.side, left: m.left ?? m.side }, hdr: "", ftr: "", frame: "" };
   }
-  function pageEl(head, sh, v, first){
+  function pageEl(head, sh, v, first, cls){
     const m = sh.margins, p = document.createElement("article");
     p.className = "nd-page"; p.dir = "rtl";
     p.innerHTML = `${head && head.bg ? `<img class="nd-bg" src="${esc(head.bg)}" alt="" crossorigin="anonymous">` : ""}${sh.hdr}${sh.ftr}${first ? sh.frame : ""}
-      <div class="nd-box" style="top:${m.top}mm;right:${m.right}mm;left:${m.left}mm;bottom:${(+m.bottom || 0) + (+m.safe || 0)}mm"><div class="nd-c" style="${varsCss(v)}"></div></div>`;
+      <div class="nd-box" style="top:${m.top}mm;right:${m.right}mm;left:${m.left}mm;bottom:${(+m.bottom || 0) + (+m.safe || 0)}mm"><div class="nd-c${cls ? " " + esc(cls) : ""}" style="${varsCss(v)}"></div></div>`;
     if (head && head.bg && /^data:/.test(head.bg)) p.querySelector(".nd-bg").removeAttribute("crossorigin");
     return p;
   }
   function paginate(o, sh, v){
     const host = document.createElement("div"); host.className = "nd-host"; host.setAttribute("aria-hidden", "true"); document.body.append(host);
     const pages = []; let box = null;
-    const newPage = () => { const p = pageEl(o.head, sh, v, !pages.length); host.append(p); pages.push(p); box = p.querySelector(".nd-c"); };
+    const newPage = () => { const p = pageEl(o.head, sh, v, !pages.length, o.cls); host.append(p); pages.push(p); box = p.querySelector(".nd-c"); };
     const fits = () => box.scrollHeight <= box.clientHeight + 0.5;
     newPage();
     const src = document.createElement("div"); src.innerHTML = (o.head ? "" : o.plainHead || "") + (o.html || "");
@@ -82,7 +82,9 @@
     };
     let guard = 0;
     while (queue.length && guard++ < 4000){
-      const b = queue.shift(); box.append(b);
+      const b = queue.shift();
+      if (b.classList && b.classList.contains("nd-break")){ if (box.children.length) newPage(); continue; } // the template starts a new page here
+      box.append(b);
       if (fits()) continue;
       if (b.tagName === "TABLE" || b.tagName === "OL" || b.tagName === "UL"){
         const r = splitRows(b, b.tagName === "TABLE");
