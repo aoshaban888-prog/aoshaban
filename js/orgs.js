@@ -152,10 +152,11 @@
     const ctx = mctx();
     return `<header class="ig-rbar"><button class="btn small ghost" type="button" data-m="back"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>الاجتماعات</button>
       <div class="ig-rt"><h1>${esc(m.type || "اجتماع")}${m.number ? " رقم " + esc(m.number) : ""}</h1><span class="muted-text" id="mtState">${mt.dirty ? "تغييرات غير محفوظة" : ""}</span></div>
-      <div class="actions">${mt.id ? '<button class="btn small ghost" type="button" data-m="print">طباعة المحضر</button>' : ""}${mt.id && can ? '<button class="btn small ghost danger-text" type="button" data-m="del">حذف</button>' : ""}</div></header>
+      <div class="actions og-mact"><button class="btn small" type="button" data-m="preview"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>معاينة المحضر</span></button><button class="btn small" type="button" data-m="print"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg><span>طباعة المحضر</span></button><button class="btn small" type="button" data-m="pdf"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 17v3h16v-3"/></svg><span>حفظ PDF</span></button>${can ? '<button class="btn small primary" type="button" data-m="save"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M8 3v5h7V3M7 21v-7h10v7"/></svg><span>حفظ المحضر</span></button>' : ""}${mt.id && can ? '<span class="og-more"><button class="btn small ghost og-morebtn" type="button" data-m="more" aria-haspopup="menu" aria-expanded="false" aria-label="المزيد من الخيارات">⋯</button><div class="og-moremenu" role="menu" hidden><button type="button" role="menuitem" class="danger-text" data-m="del">حذف المحضر</button></div></span>' : ""}</div></header>
       <fieldset class="og-mform" ${ro}>
       ${sec("basic", "البيانات الأساسية للاجتماع", `<div class="as-grid">
         <label class="ig-f"><span>الجمعية <b class="req">*</b></span><select class="select" data-k="assocId">${assocOpts(m.assocId)}</select></label>
+        ${headField(m)}
         <label class="ig-f"><span>نوع الاجتماع</span><select class="select" data-k="type">${MEET_TYPES.concat(MEET_TYPES.includes(m.type) || !m.type ? [] : [m.type]).map(t => `<option${t === m.type ? " selected" : ""}>${t}</option>`).join("")}</select></label>
         <label class="ig-f"><span>رقم الاجتماع</span><input class="input" data-k="number" value="${esc(m.number || "")}" placeholder="مثال: 3/2026"></label>
         <label class="ig-f"><span>الحالة</span><select class="select" data-k="status">${Object.entries(MEET_ST).map(([k, [l]]) => `<option value="${k}"${k === m.status ? " selected" : ""}>${l}</option>`).join("")}</select></label>
@@ -192,6 +193,7 @@
     const data = { assocId: m.assocId, type: m.type || MEET_TYPES[0], number: (m.number || "").trim(), status: MEET_ST[m.status] ? m.status : "planned", date: m.date || null, time: m.time || "", place: (m.place || "").trim(),
       attendees: m.attendees || "", absent: m.absent || "", agenda: m.agenda || "", minutes: m.minutes || "", file: m.file || null,
       // the attendance as it was on the day (names, roles, term, statuses) and its counts
+      headId: m.headId || "", ...docSnap(m),
       attendance: m.attendance && window.MeetAtt ? { ...MeetAtt.clean(m.attendance), result: MeetAtt.result(m.attendance, window.Assocs && Assocs.byId(m.assocId), m.type) } : (m.attendance || null),
       decisions: (m.decisions || []).filter(d => (d.text || "").trim() || d.taskId).map(d => ({ id: d.id || uid("q"), text: (d.text || "").trim(), owner: (d.owner || "").trim(), due: d.due || null, taskId: d.taskId || null, done: !!d.done })),
       updatedAt: now, updatedBy: me };
@@ -215,26 +217,78 @@
       await saveMeeting(true); UI.toast("أُنشئت مهمة للقرار");
     } catch (e){ console.error(e); }
   }
-  function printMeeting(){
-    const m = mt.data, a = window.Assocs && Assocs.byId(m.assocId), lines = s => String(s || "").split("\n").map(x => x.trim()).filter(Boolean);
-    const attPrint = window.MeetAtt ? MeetAtt.printHtml(m, a) : null;
-    const w = window.open("", "_blank"); if (!w){ UI.alert("اسمح بالنوافذ المنبثقة لطباعة المحضر."); return; }
-    w.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>محضر ${esc(m.type)}</title><style>
-      body{font-family:"IBM Plex Sans Arabic",Tahoma,sans-serif;max-width:760px;margin:32px auto;padding:0 24px;color:#111;line-height:1.9}
-      header{display:flex;align-items:center;gap:14px;border-bottom:2px solid #333;padding-bottom:10px;margin-bottom:18px}header img{height:64px}
-      h1{font-size:20px;margin:0}h2{font-size:15px;margin:20px 0 6px;border-bottom:1px solid #ccc}table{width:100%;border-collapse:collapse;font-size:13.5px}
-      td,th{border:1px solid #bbb;padding:6px 8px;text-align:right;vertical-align:top}.meta{font-size:13.5px;color:#333}.sig{display:flex;justify-content:space-between;margin-top:60px}td.sigc{min-width:120px}
-      @media print{body{margin:0}}</style></head><body>
-      <header>${a && a.logo && a.logo.url ? `<img src="${esc(a.logo.url)}" alt="">` : ""}<div><h1>${esc(a ? a.name : "")}</h1><div class="meta">محضر ${esc(m.type)}${m.number ? " رقم " + esc(m.number) : ""}</div></div></header>
-      <p class="meta">التاريخ: ${fmtH(m.date)} هـ الموافق ${fmtG(m.date)} م${m.time ? " · الساعة " + esc(m.time) : ""}${m.place ? " · المكان: " + esc(m.place) : ""}</p>
-      ${attPrint !== null ? attPrint : (lines(m.attendees).length ? `<h2>الحضور</h2><ol>${lines(m.attendees).map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : "") + (lines(m.absent).length ? `<h2>المعتذرون</h2><ol>${lines(m.absent).map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : "")}
-      ${lines(m.agenda).length ? `<h2>جدول الأعمال</h2><ol>${lines(m.agenda).map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : ""}
-      ${(m.minutes || "").trim() ? `<h2>المحضر</h2><p>${esc(m.minutes).replace(/\n/g, "<br>")}</p>` : ""}
-      ${(m.decisions || []).length ? `<h2>القرارات</h2><table><thead><tr><th>#</th><th>القرار</th><th>المسؤول</th><th>الموعد</th></tr></thead><tbody>${m.decisions.map((d, i) => `<tr><td>${i + 1}</td><td>${esc(d.text)}</td><td>${esc(d.owner && T() ? T().personName(d.owner) : d.owner || "")}</td><td>${fmtG(d.due)}</td></tr>`).join("")}</tbody></table>` : ""}
-      <div class="sig"><span>رئيس الاجتماع: ....................</span><span>أمين السر: ....................</span></div>
-      <script>setTimeout(()=>print(),300)<\/script></body></html>`);
-    w.document.close();
+  /* ---------- the minutes as an official document (js/doc-engine.js: one engine for preview, print and PDF) ---------- */
+  // the letterhead of a meeting: "" = the association's default, "none" = without a letterhead; approved minutes keep the one they were approved on
+  function headOf(m){
+    const D = window.NasaqDoc; if (!D) return null;
+    const a = window.Assocs && Assocs.byId(m.assocId);
+    const id = m.status === "approved" && m.doc && m.doc.headId ? m.doc.headId : m.headId;
+    if (id === "none") return null;
+    const h = id ? D.headById(id, a) : D.defaultHead(a);
+    // approved minutes: the margins they were approved with
+    return h && m.status === "approved" && m.doc && m.doc.headId === h.id && m.doc.margins ? { ...h, margins: m.doc.margins } : h;
   }
+  function headField(m){
+    const D = window.NasaqDoc; if (!D) return "";
+    const a = window.Assocs && Assocs.byId(m.assocId), { linked, others } = D.headsFor(a);
+    const WHY = { default: "الافتراضية للجمعية", name: "باسم الجمعية", file: "من ملف الجمعية" };
+    const cur = m.headId === "none" ? "none" : m.headId || (linked[0] ? linked[0].head.id : "none");
+    const known = cur === "none" || linked.some(x => x.head.id === cur) || others.some(h => h.id === cur);
+    const opt = (v, l) => `<option value="${esc(v)}"${v === cur ? " selected" : ""}>${esc(l)}</option>`;
+    const note = !a ? "" : !linked.length ? `<small class="og-hnote">${esc(D.noHeadReason(a))} <button type="button" class="linkbtn" data-m="heads">إعدادات الكليشات</button></small>`
+      : m.status === "approved" && m.doc ? '<small class="muted-text">المحضر معتمد على هذه الكليشة.</small>' : "";
+    return `<label class="ig-f" id="mtHeadF"><span>الكليشة الرسمية</span><select class="select" data-k="headId">
+      ${linked.map(x => opt(x.head.id, `${x.head.name} — ${WHY[x.why]}`)).join("")}
+      ${others.length ? `<optgroup label="كليشات أخرى">${others.map(h => opt(h.id, h.name)).join("")}</optgroup>` : ""}
+      ${known ? "" : opt(cur, "كليشة لم تعد موجودة")}${opt("none", "الطباعة دون كليشة")}</select>${note}</label>`;
+  }
+  function refreshHead(){ const f = $("mtHeadF"); if (f && mt){ const t = document.createElement("template"); t.innerHTML = headField(mt.data); f.replaceWith(t.content.firstElementChild); } }
+  // at approval: which letterhead, which version and which margins (later changes to the letterhead are noticed)
+  function docSnap(m){
+    if (m.status !== "approved") return {};
+    const h = headOf({ ...m, doc: null }), id = h ? h.id : "none";
+    if (m.doc && m.doc.headId === id) return { doc: m.doc };
+    return { doc: { headId: id, headName: h ? h.name || "" : "", headVer: h ? h.updatedAt || "" : "", margins: h ? h.margins || null : null, at: new Date().toISOString(), by: me } };
+  }
+  const nz = s => String(s ?? "").trim();
+  const lines = s => String(s || "").split("\n").map(x => x.trim()).filter(Boolean);
+  const tm = t => (t && window.NasaqTimePicker ? NasaqTimePicker.format(t).replace(/[⁦-⁩]/g, "") : t || "");
+  function minutesDoc(m){
+    const D = window.NasaqDoc, a = window.Assocs && Assocs.byId(m.assocId), head = headOf(m), notes = [];
+    const id = m.status === "approved" && m.doc && m.doc.headId ? m.doc.headId : m.headId;
+    if (!head) notes.push(id === "none" ? "المحضر دون كليشة حسب الاختيار." : id ? "الكليشة المختارة لم تعد موجودة؛ يظهر المحضر دون كليشة." : D.noHeadReason(a));
+    if (head && m.status === "approved" && m.doc && m.doc.headVer && head.updatedAt && m.doc.headVer !== head.updatedAt) notes.push("عُدّلت الكليشة بعد اعتماد هذا المحضر؛ تظهر صورتها الحالية بهوامش الاعتماد.");
+    if (head && head.fromFile) notes.push("الكليشة من صورة ملف الجمعية بهوامش افتراضية؛ لضبط الهوامش أنشئ كليشة بها في إعدادات الكليشات.");
+    const type = m.type || "اجتماع", title = "محضر " + (/^اجتماع/.test(type) ? type : "اجتماع " + type);
+    const d = isDay(m.date) ? new Date(m.date + "T12:00:00") : null;
+    const F = (cal, o) => new Intl.DateTimeFormat(`ar-SA-u-ca-${cal}-nu-latn`, { timeZone: "Asia/Riyadh", ...o });
+    const date = d ? `${F("islamic-umalqura", { day: "numeric", month: "long", year: "numeric" }).format(d).replace(/\s*هـ$/, "")} هـ، الموافق ${F("gregory", { day: "numeric", month: "long", year: "numeric" }).format(d)} م` : "";
+    const meta = [["رقم الاجتماع", m.number], ["اليوم", d ? F("gregory", { weekday: "long" }).format(d) : ""], ["التاريخ", date], ["الوقت", tm(m.time)], ["مكان الانعقاد", m.place]].filter(x => nz(x[1]));
+    let html = `<h1 class="nd-title nd-keepnext">${esc(title)}</h1>`;
+    if (meta.length) html += `<table class="nd-meta"><tbody>${meta.map(([k, v]) => `<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join("")}</tbody></table>`;
+    const att = window.MeetAtt ? MeetAtt.printHtml(m, a) : null;
+    html += att !== null ? att : (lines(m.attendees).length ? `<h2>الحضور</h2><ol>${lines(m.attendees).map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : "") + (lines(m.absent).length ? `<h2>المعتذرون</h2><ol>${lines(m.absent).map(x => `<li>${esc(x)}</li>`).join("")}</ol>` : "");
+    if (lines(m.agenda).length) html += `<h2>جدول الأعمال</h2><ol>${lines(m.agenda).map(x => `<li>${esc(x)}</li>`).join("")}</ol>`;
+    if (lines(m.minutes).length) html += `<h2>المحضر والمناقشات</h2>${lines(m.minutes).map(x => `<p>${esc(x)}</p>`).join("")}`;
+    const decs = (m.decisions || []).filter(x => nz(x.text));
+    if (decs.length) html += `<h2>القرارات والتوصيات</h2><table class="nd-dec"><thead><tr><th>م</th><th>القرار</th><th>المسؤول</th><th>موعد التنفيذ</th></tr></thead><tbody>${decs.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.text)}</td><td>${esc(x.owner && T() && T().personName ? T().personName(x.owner) : x.owner || "—")}</td><td>${isDay(x.due) ? fmtG(x.due) : "—"}</td></tr>`).join("")}</tbody></table>`;
+    // the approval on the physical left (name, role and signature centred), the meeting's secretary on the right
+    const chair = ((m.attendance && m.attendance.members) || []).find(x => /رئيس/.test(x.role || "") && !/نائب/.test(x.role || ""));
+    const apName = chair ? chair.name : (a && /مجلس الإدارة/.test(type) ? a.chairman || "" : ""), apRole = chair ? chair.role : /مجلس الإدارة/.test(type) ? "رئيس مجلس الإدارة" : "رئيس الاجتماع";
+    html += `<h2 class="nd-keepnext">التوقيعات والاعتماد</h2><div class="nd-sign"><div class="nd-sg"><b>أمين الاجتماع</b><span class="nd-sn">&nbsp;</span><span class="nd-sl">التوقيع</span></div><div class="nd-sg nd-sg-ap"><b>${esc(apRole)}</b><span class="nd-sn">${esc(apName) || "&nbsp;"}</span><span class="nd-sl">التوقيع</span></div></div>`;
+    const logo = a && a.logo && a.logo.url;
+    const plainHead = `<div class="nd-plain">${logo ? `<img src="${esc(logo)}" alt="">` : ""}<b>${esc(a ? a.name : "")}</b></div>`;
+    return { head, html, plainHead, notes, L: { date: m.date, ref: m.number || "—", fields: { "الجهة الموجه لها": title } } };
+  }
+  const docName = m => `محضر ${m.type || "اجتماع"}${m.number ? " " + String(m.number).replace("/", "-") : ""}${isDay(m.date) ? " " + m.date : ""}`;
+  // from the form as it is now (unsaved changes included): nothing is saved or approved by previewing, printing or saving a PDF
+  function previewMeeting(){
+    if (!window.NasaqDoc || !mt) return;
+    NasaqDoc.preview({ title: "معاينة محضر الاجتماع", build: () => minutesDoc(mt.data), name: docName(mt.data), canSave: can, onSave: async () => { const ok = await saveMeeting(); return ok; } });
+  }
+  function printMeeting(){ if (window.NasaqDoc && mt) NasaqDoc.print(minutesDoc(mt.data)); }
+  function pdfMeeting(){ if (window.NasaqDoc && mt) NasaqDoc.pdf(minutesDoc(mt.data), docName(mt.data)); }
+
   let mtab = "list", mAssoc = "";
   function drawMeetings(){
     const box = $("mtView"); if (!box || box.closest(".view").hidden) return;
@@ -399,6 +453,10 @@
       if (k === "back"){ if (mt.dirty && can && bar && !(await bar.guard())) return; const back = mt.data.assocId; mt = null; if (pid && pid === back){ location.hash = "#/orgs/associations"; ptab = "meetings"; } else drawMeetings(); }
       if (k === "save") saveMeeting();
       if (k === "print") printMeeting();
+      if (k === "preview") previewMeeting();
+      if (k === "pdf") pdfMeeting();
+      if (k === "heads" && window.HRLetters) HRLetters.openHeads();
+      if (k === "more"){ const menu = mb.parentElement.querySelector(".og-moremenu"); if (menu){ menu.hidden = !menu.hidden; mb.setAttribute("aria-expanded", String(!menu.hidden)); if (!menu.hidden) menu.querySelector("button").focus(); } }
       if (k === "adddec"){ (mt.data.decisions ||= []).push({ id: uid("q"), text: "", owner: "", due: "" }); markM(); drawMeetings(); setTimeout(() => { const t = [...document.querySelectorAll('#mtView [data-d="text"]')].pop(); t && t.focus(); }, 20); }
       if (k === "rmdec"){ const d = mt.data.decisions[i]; if (d && d.taskId && !(await UI.confirm("القرار مرتبط بمهمة. حذف القرار لا يحذف المهمة. متابعة؟", { ok: "حذف القرار" }))) return; mt.data.decisions.splice(i, 1); markM(); drawMeetings(); }
       if (k === "totask") decisionToTask(i);
@@ -410,7 +468,7 @@
   document.addEventListener("input", e => {
     if (!mt || !e.target.closest("#mtView")) return;
     const k = e.target.dataset.k, dk = e.target.dataset.d;
-    if (k){ mt.data[k] = e.target.value; markM(); }
+    if (k){ mt.data[k] = e.target.value; markM(); if (k === "assocId"){ delete mt.data.headId; refreshHead(); } }
     if (dk){ const i = +e.target.closest(".og-dec").dataset.i; mt.data.decisions[i][dk] = e.target.value; markM(); }
   });
   document.addEventListener("change", async e => {
@@ -457,6 +515,8 @@
   window.Orgs = { deadlines, docs: () => docs.slice(), meetings: () => meets.slice(), openProfile, openMeeting, profileId: () => pid, redraw: drawProfile };
   window.addEventListener("app:db", e => connect(e.detail));
   window.addEventListener("app:assocs", () => { drawProfile(); drawDeadlines(); emit(); if (mt && !mt.dirty) drawMeetings(); });
+  window.addEventListener("app:heads", () => { if (mt) refreshHead(); if (window.NasaqDoc && NasaqDoc.isOpen()) NasaqDoc.refresh(); });
+  document.addEventListener("click", e => { if (!e.target.closest(".og-more")) document.querySelectorAll(".og-moremenu").forEach(x => { if (!x.hidden){ x.hidden = true; const b = x.parentElement.querySelector("[data-m=more]"); if (b) b.setAttribute("aria-expanded", "false"); } }); });
   window.addEventListener("app:tasks", () => { clearTimeout(redraw._t); redraw._t = setTimeout(() => { drawProfile(); if (!mt || !mt.dirty) drawMeetings(); drawDeadlines(); }, 80); });
   window.addEventListener("app:view", e => {
     if (e.detail === "orgs/meetings") setTimeout(drawMeetings, 20);

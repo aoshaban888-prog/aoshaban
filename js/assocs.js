@@ -73,6 +73,12 @@
     return `<input class="input${f.bold ? " as-bold" : ""}" type="${f.type === "date" ? "date" : f.type === "email" ? "email" : "text"}" data-p="${path}" value="${esc(v)}"${ph}${dir}${f.req ? " required" : ""}>`;
   };
   const X = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+  // which letterhead of الخطابات (الكليشات) the association's official documents use
+  function headPickHtml(){
+    const hs = window.HRLetters && HRLetters.heads ? HRLetters.heads() : [];
+    return `<label class="ig-f as-headpick"><span>الكليشة الرسمية للمحاضر والمستندات</span><select class="select" data-p="headId"><option value="">تلقائياً (كليشة باسم الجمعية إن وُجدت)</option>${hs.map(h => `<option value="${esc(h.id)}"${h.id === cur.headId ? " selected" : ""}>${esc(h.name)}</option>`).join("")}</select>
+      <small class="muted-text">${hs.length ? "من كليشات الخطابات الرسمية، بإعداداتها وهوامشها." : "لا توجد كليشات بعد. تُنشأ من الخطابات › الكليشات."}</small></label>`;
+  }
   function filesHtml(){
     const lg = cur.logo, lh = cur.letterheadFile, cloud = window.Cloud && Cloud.ready();
     return `<div class="as-files">
@@ -83,6 +89,7 @@
         <div class="as-ub"><label class="btn small">${lh && lh.url ? "استبدال" : "إرفاق كليشة"}<input type="file" id="asLhFile" accept=".docx,.dotx,.pdf,image/*" hidden></label>${lh && lh.url ? `<button type="button" class="linkbtn danger-text" data-clear="letterheadFile">إزالة</button>` : ""}</div>
         ${cloud ? "" : '<p class="muted-text">إرفاق الكليشة والمرفقات يحتاج ربط Cloudinary (التمكين التقني › الربط).</p>'}</div>
     </div>
+    ${headPickHtml()}
     <div class="as-att"><span class="as-ul">مرفقات أخرى <small class="muted-text">(الترخيص، شهادة التسجيل، اللائحة الأساسية…)</small></span>
       <ul>${(cur.files || []).map((f, i) => `<li><a href="${esc(f.url)}" target="_blank" rel="noopener">📎 ${esc(f.name)}</a><button type="button" class="as-rm" data-rmfile="${i}" aria-label="إزالة">${X}</button></li>`).join("")}</ul>
       <label class="btn small">إرفاق ملف<input type="file" id="asAttFile" multiple hidden></label></div>`;
@@ -253,7 +260,7 @@
     const prevA = curId && byId(curId);
     if (prevA && prevA.boardStart && data.boardStart && data.boardStart !== prevA.boardStart && data.boardStart >= (prevA.boardEnd || prevA.boardStart) && (prevA.board || []).length)
       data.boardHistory = [{ start: prevA.boardStart, end: prevA.boardEnd || "", board: prevA.board, archivedAt: data.updatedAt }, ...(prevA.boardHistory || [])].slice(0, 20);
-    data.files = cur.files || []; data.logo = cur.logo || null; data.letterheadFile = cur.letterheadFile || null;
+    data.files = cur.files || []; data.logo = cur.logo || null; data.letterheadFile = cur.letterheadFile || null; data.headId = cur.headId || "";
     try {
       if (curId) await db.collection("associations").doc(curId).set(data, { merge: true });
       else { data.createdAt = data.updatedAt; data.createdBy = me; const id = "a" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); await db.collection("associations").doc(id).set(data); curId = id; }

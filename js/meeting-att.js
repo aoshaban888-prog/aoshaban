@@ -365,24 +365,24 @@
   function printHtml(m, a){
     const att = m.attendance; if (!att) return null;
     const o = { ...OUT, ...(att.out || {}) }, ms = att.members || [], list = st => ms.filter(x => x.status === st);
-    const tbl = (head, rows) => `<table><thead><tr>${head.map(h => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table>`;
+    const tbl = (head, rows, cls) => `<table class="${cls || ""}"><thead><tr>${head.map(h => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table>`;
     const ol = items => `<ol>${items.join("")}</ol>`;
     const who = src => ({ board: "أعضاء مجلس الإدارة", ga: "أعضاء الجمعية العمومية", committee: "أعضاء اللجنة", staff: "المشاركون", manual: "المشاركون" }[src] || "الأعضاء");
     let h = "";
     if (o.summary){
       const r = att.result || result(att, a, m.type), q = r.quorum && r.quorum !== "review" ? r.quorum : null;
-      h += `<h2>ملخص الحضور</h2>${tbl(["المؤهلون", "الحاضرون", "المعتذرون", "الغائبون", "نسبة الحضور"].concat(q ? ["النصاب"] : []), [`<tr><td>${r.total}</td><td>${r.present}</td><td>${r.excused}</td><td>${r.absent}</td><td>${r.pct}%</td>${q ? `<td>${q === "met" ? "مكتمل" : "غير مكتمل"}${r.rule && r.rule.ref ? ` (${esc(r.rule.ref)})` : ""}</td>` : ""}</tr>`])}`;
+      h += `<h2>ملخص الحضور</h2>${tbl(["المؤهلون", "الحاضرون", "المعتذرون", "الغائبون", "نسبة الحضور"].concat(q ? ["النصاب"] : []), [`<tr><td>${r.total}</td><td>${r.present}</td><td>${r.excused}</td><td>${r.absent}</td><td>${r.pct}%</td>${q ? `<td>${q === "met" ? "مكتمل" : "غير مكتمل"}${r.rule && r.rule.ref ? ` (${esc(r.rule.ref)})` : ""}</td>` : ""}</tr>`], "nd-sum")}`;
     }
     const P = list("present"), E = list("excused"), X = list("absent");
     if (o.present && P.length) h += `<h2>${who(att.source)} الحاضرون</h2>` + (o.style === "list" ? ol(P.map(x => `<li>${esc(x.name)}${x.role ? " — " + esc(x.role) : ""}</li>`))
-      : tbl(["م", "الاسم", "الصفة", "الحالة"].concat(o.sign ? ["التوقيع"] : []), P.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.name)}</td><td>${esc(x.role)}</td><td>حاضر</td>${o.sign ? '<td class="sigc"></td>' : ""}</tr>`)));
+      : tbl(["م", "الاسم", "الصفة", "الحالة"].concat(o.sign ? ["التوقيع"] : []), P.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.name)}</td><td>${esc(x.role)}</td><td>حاضر</td>${o.sign ? '<td class="sigc"></td>' : ""}</tr>`), "nd-att"));
     if (o.excused && E.length) h += `<h2>${who(att.source)} المعتذرون</h2>` + (o.style === "list" ? ol(E.map(x => `<li>${esc(x.name)}${x.role ? " — " + esc(x.role) : ""}${x.note ? ` (${esc(x.note)})` : ""}</li>`))
-      : tbl(["م", "الاسم", "الصفة", "سبب الاعتذار"], E.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.name)}</td><td>${esc(x.role)}</td><td>${esc(x.note || "—")}</td></tr>`)));
+      : tbl(["م", "الاسم", "الصفة", "سبب الاعتذار"], E.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.name)}</td><td>${esc(x.role)}</td><td>${esc(x.note || "—")}</td></tr>`), "nd-exc"));
     if (o.absent && X.length) h += `<h2>${who(att.source)} الغائبون</h2>` + (o.style === "list" ? ol(X.map(x => `<li>${esc(x.name)}${x.role ? " — " + esc(x.role) : ""}</li>`))
-      : tbl(["م", "الاسم", "الصفة"], X.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.name)}</td><td>${esc(x.role)}</td></tr>`)));
+      : tbl(["م", "الاسم", "الصفة"], X.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.name)}</td><td>${esc(x.role)}</td></tr>`), "nd-abs"));
     const G = (att.guests || []).filter(g => g.status !== "absent" && g.status !== "excused");
     if (o.guests && G.length) h += `<h2>المدعوون والمشاركون الآخرون</h2>` + (o.style === "list" ? ol(G.map(g => `<li>${esc(g.name)}${g.role ? " — " + esc(g.role) : ""}${g.org ? "، " + esc(g.org) : ""}</li>`))
-      : tbl(["م", "الاسم", "الصفة", "الجهة"].concat(o.sign ? ["التوقيع"] : []), G.map((g, i) => `<tr><td>${i + 1}</td><td>${esc(g.name)}</td><td>${esc(g.role)}</td><td>${esc(g.org)}</td>${o.sign ? '<td class="sigc"></td>' : ""}</tr>`)));
+      : tbl(["م", "الاسم", "الصفة", "الجهة"].concat(o.sign ? ["التوقيع"] : []), G.map((g, i) => `<tr><td>${i + 1}</td><td>${esc(g.name)}</td><td>${esc(g.role)}</td><td>${esc(g.org)}</td>${o.sign ? '<td class="sigc"></td>' : ""}</tr>`), "nd-gst"));
     return h;
   }
 

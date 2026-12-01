@@ -1543,6 +1543,20 @@ ${HELLO}
   /* ---------- API for js/requests.js ---------- */
   let canIssue = true, submitOn = false;
   window.HRLetters = {
+    // the letterheads (الكليشات) for other official documents (js/doc-engine.js): the list, and one page's header, footer and date frame
+    // drawn by the same code as the letters (never editable); L gives the frame its date, number and first line
+    heads: () => heads.slice(),
+    headShell(head, L = {}){
+      const m = (head && head.margins) || { top: 22, bottom: 22, side: 20 }, fr = head && head.frame && head.frame.image ? head.frame : null;
+      return {
+        margins: { top: +m.top || 0, bottom: +m.bottom || 0, right: +(m.right ?? m.side) || 0, left: +(m.left ?? m.side) || 0, safe: +(m.safe ?? 10) || 0, side: +m.side || 0 },
+        hdr: head && head.hdr ? `<div class="lt-hdr" style="top:6mm;inset-inline:${m.side}mm;min-height:${Math.max(8, m.top - 10)}mm">${clean(head.hdr)}</div>` : "",
+        ftr: head && head.ftr ? `<div class="lt-ftr" style="bottom:6mm;inset-inline:${m.side}mm;min-height:${Math.max(8, m.bottom - 10)}mm">${clean(head.ftr)}</div>` : "",
+        frame: fr ? `<div class="lt-frame" style="top:${fr.y}mm;left:${fr.x}mm;width:${fr.w}mm"><img src="${fr.image}" alt=""><div class="lt-frame-t" style="padding:${fr.padTop}mm ${fr.padSide}mm 0;font-size:${fr.fontSize}px">${frameHtml(L, fr)}</div></div>` : "",
+      };
+    },
+    loadPdfLibs: () => loadPdfLibs(),
+    openHeads(){ location.hash = "#/hr/letters"; setTimeout(() => setTab("heads"), 60); },
     // from إدارة الجمعيات: the letters issued for an association, and a new letter already set to it
     logFor(name){ location.hash = "#/hr/letters"; setTimeout(() => { setTab("log"); fillLogFilters(); const f = $("hrFAssoc"); if ([...f.options].some(x => x.value === name)){ f.value = name; $("hrLogQ").value = ""; } else { f.value = ""; $("hrLogQ").value = name; } renderLog(); }, 60); },
     newFor(name){ location.hash = "#/hr/letters"; setTimeout(() => { setTab("new"); $("hrAssoc").value = name; $("hrAssoc").dispatchEvent(new Event("input", { bubbles: true })); $("hrAssoc").dispatchEvent(new Event("change", { bubbles: true })); }, 60); },
@@ -2005,7 +2019,7 @@ ${HELLO}
     }, () => {});
     db.collection("hrMeta").doc("seal").onSnapshot(d => { if (d.exists){ seal = { ...seal, ...d.data() }; renderSealForm(); renderPaper("sign"); } }, () => {});
     renderSealForm();
-    db.collection("hrHeads").onSnapshot(snap => { heads = snap.docs.map(x => ({ id: x.id, ...x.data() })).sort((a, b) => a.name.localeCompare(b.name)); fillHeadSelect(); renderHeads(); }, e => console.error(e));
+    db.collection("hrHeads").onSnapshot(snap => { heads = snap.docs.map(x => ({ id: x.id, ...x.data() })).sort((a, b) => a.name.localeCompare(b.name)); fillHeadSelect(); renderHeads(); window.dispatchEvent(new CustomEvent("app:heads")); }, e => console.error(e));
     db.collection("associations").onSnapshot(snap => {
       $("hrAssocList").innerHTML = ""; snap.docs.map(x => x.data().name).filter(Boolean).forEach(n => $("hrAssocList").append(new Option(n, n)));
     }, () => {});
