@@ -922,7 +922,7 @@ ${HELLO}
       case "long": { row.innerHTML = lbl + `<textarea class="input hr-grow" id="${id}" rows="2"></textarea>` + help; const ta = row.querySelector("textarea"); ta.value = cur; const grow = () => { ta.style.height = "auto"; ta.style.height = Math.min(320, ta.scrollHeight + 2) + "px"; }; ta.addEventListener("input", grow); setTimeout(grow); bind(ta); break; }
       case "number": row.innerHTML = lbl + `<input class="input" id="${id}" type="number" min="0" inputmode="numeric">` + help; row.querySelector("input").value = cur; bind(row.querySelector("input")); break;
       case "hdate": case "gdate": {
-        row.innerHTML = lbl + `<input class="input" id="${id}" type="date"><small class="hr-dhelp hr-dday"></small><small class="hr-derr" hidden>لا يمكن أن يسبق تاريخ البداية</small>` + help;
+        row.innerHTML = lbl + `<input class="input" id="${id}" type="date"${f.type === "hdate" ? ' data-cal="islamic"' : ""}><small class="hr-dhelp hr-dday"></small><small class="hr-derr" hidden>لا يمكن أن يسبق تاريخ البداية</small>` + help;
         const inp = row.querySelector("input"), day = row.querySelector(".hr-dday"); inp.value = cur;
         const show = () => { day.textContent = inp.value ? dateOut(f.type, inp.value) : ""; };
         show(); inp.addEventListener("input", show); bind(inp); break; }

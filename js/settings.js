@@ -50,6 +50,10 @@
     document.querySelectorAll("input[name=sRadius]").forEach(r => { r.checked = r.value === s.radius; });
     $("sTheme").value = s.theme; $("sStart").value = s.startPage; if (!$("sStart").value) $("sStart").value = "home";
     $("sHomePrayer").checked = s.home.prayer; $("sHomeTasks").checked = s.home.tasks;
+    document.querySelectorAll("input[name=sTimeFmt]").forEach(r => { r.checked = r.value === String(s.timeFormat); });
+    document.querySelectorAll("input[name=sDigits]").forEach(r => { r.checked = r.value === s.digits; });
+    if ($("sCalendar")) $("sCalendar").value = s.calendar;
+    if ($("sFavTimes") && document.activeElement !== $("sFavTimes")) $("sFavTimes").value = String(s.favTimes || "").split(",").filter(Boolean).join(", ");
     $("sHomeSlider").checked = s.home.slider !== false; $("slSeconds").value = String(s.sliderSeconds || 6);
     $("sState").textContent = dirty ? "تغييرات غير محفوظة" : "";
     $("sSave").disabled = !dirty || !db;
@@ -91,6 +95,11 @@
     $("sFontSize").addEventListener("change", e => change({ fontSize: +e.target.value }));
     document.querySelectorAll("input[name=sRadius]").forEach(r => r.addEventListener("change", () => change({ radius: r.value })));
     $("sTheme").addEventListener("change", e => change({ theme: e.target.value }));
+    document.querySelectorAll("input[name=sTimeFmt]").forEach(r => r.addEventListener("change", () => change({ timeFormat: r.value })));
+    document.querySelectorAll("input[name=sDigits]").forEach(r => r.addEventListener("change", () => change({ digits: r.value })));
+    $("sCalendar").addEventListener("change", e => change({ calendar: e.target.value }));
+    // favourite times: kept only when every entry reads as a time (HH:MM, 24-hour)
+    $("sFavTimes").addEventListener("change", e => { const list = e.target.value.split(/[,،\s]+/).filter(Boolean).map(x => window.NasaqTimePicker ? NasaqTimePicker.parse(x) : x); if (list.some(x => !x)){ UI.toast("اكتب الأوقات بصيغة 08:00 مفصولة بفواصل", "err"); return; } change({ favTimes: [...new Set(list)].slice(0, 8).join(",") }); });
     $("sStart").addEventListener("change", e => change({ startPage: e.target.value }));
     $("sHomePrayer").addEventListener("change", e => change({ home: { prayer: e.target.checked } }));
     $("sHomeTasks").addEventListener("change", e => change({ home: { tasks: e.target.checked } }));

@@ -10,6 +10,8 @@
     cLight: "#F3E8FF", cBgDark: "#191919", cBgLight: "#F8F9FC", cSurface: "#FFFFFF", cInk: "#1E293B", cMuted: "#64748B", cLine: "#E2E8F0",
     font: "IBM Plex Sans Arabic", fontSize: 15, radius: "medium",
     theme: "system", startPage: "home", sliderSeconds: 6, gcalClientId: "", presenceIdleMin: 5,
+    // date and time fields (js/nasaq-dt.js): 12/24-hour clock, digits, the calendar shown first, and the times offered as shortcuts
+    timeFormat: "12", digits: "latn", calendar: "gregory", favTimes: "08:00,09:00,10:00,12:00,16:00",
     home: { prayer: true, tasks: true, slider: true },
   };
   // Google Fonts families drawn for Arabic, with the weights each one has
@@ -47,6 +49,10 @@
     if (o.slogan === "تنظيم أفضل، إنجاز أكبر") o.slogan = DEFAULTS.slogan;
     o.home = { ...DEFAULTS.home, ...((s && s.home) || {}) };
     if (!o.font) o.font = DEFAULTS.font;
+    if (!["12", "24"].includes(String(o.timeFormat))) o.timeFormat = DEFAULTS.timeFormat; else o.timeFormat = String(o.timeFormat);
+    if (!["latn", "arab"].includes(o.digits)) o.digits = DEFAULTS.digits;
+    if (!["gregory", "islamic"].includes(o.calendar)) o.calendar = DEFAULTS.calendar;
+    if (typeof o.favTimes !== "string") o.favTimes = DEFAULTS.favTimes;
     if (!RADIUS[o.radius]) o.radius = DEFAULTS.radius;
     if (o.startPage === "governance/hr") o.startPage = "hr/letters";
     return o;
