@@ -42,7 +42,7 @@
       { k: "generalAssembly", label: "عدد أعضاء الجمعية العمومية", dir: "ltr" },
     ], table: { k: "board", title: "أعضاء مجلس الإدارة", cols: [{ k: "name", label: "الاسم", w: 2 }, { k: "role", label: "المنصب", w: 1.4 }, { k: "mobile", label: "الجوال", dir: "ltr" }, { k: "email", label: "البريد", dir: "ltr", w: 1.4 }] } },
     { key: "finance", title: "البيانات المالية", fields: [
-      { k: "bank", label: "البنك" }, { k: "iban", label: "رقم الآيبان", dir: "ltr", ph: "SA…" },
+      { k: "iban", label: "رقم الآيبان (IBAN)", type: "iban", dir: "ltr", ph: "SA00 0000 0000 0000 0000 0000" }, { k: "bank", label: "البنك أو المصرف", type: "bank" },
       { k: "vatNo", label: "الرقم الضريبي", dir: "ltr" }, { k: "fiscalYear", label: "بداية السنة المالية", ph: "مثال: 1 يناير" },
     ] },
     { key: "files", title: "الشعار والكليشة والمرفقات" },
@@ -92,6 +92,8 @@
   /* ---------- the editor ---------- */
   const input = (f, v, path) => {
     const ph = f.ph ? ` placeholder="${esc(f.ph)}"` : "", dir = f.dir ? ` dir="${f.dir}"` : "";
+    if (f.type === "iban") return `<span class="as-ib"><input class="input as-ib-in" type="text" data-p="iban" value="${esc(window.SaBanks ? SaBanks.group(v) : v)}" dir="ltr" inputmode="text" autocomplete="off" spellcheck="false" maxlength="34"${ph}><i class="as-ib-ok" aria-hidden="true" hidden><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4.5 4.5L19 7"/></svg></i></span><small class="as-ib-st" id="asIbSt" aria-live="polite"></small>`;
+    if (f.type === "bank") return `<input class="input as-bank" type="text" data-p="bank" value="${esc(v)}" readonly placeholder="يتم تحديد البنك تلقائياً" tabindex="-1"><select class="select as-bank-pick" id="asBankPick" hidden aria-label="اختيار البنك يدوياً"><option value="">اختر البنك يدوياً…</option>${(window.SaBanks ? SaBanks.list() : []).filter(b => b.status === "active").map(b => `<option value="${esc(b.ar)}">${esc(b.ar)}</option>`).join("")}</select><small class="as-bank-st" id="asBankSt"></small>`;
     if (f.type === "area") return `<textarea class="input" rows="${f.rows || 2}" data-p="${path}"${ph}>${esc(v)}</textarea>`;
     if (f.type === "select") return `<select class="select" data-p="${path}"><option value=""></option>${f.options.map(o => `<option${o === v ? " selected" : ""}>${esc(o)}</option>`).join("")}</select>`;
     return `<input class="input" type="${f.type === "date" ? "date" : f.type === "email" ? "email" : "text"}" data-p="${path}" value="${esc(v)}"${ph}${dir}${f.req ? " required" : ""}>`;
@@ -127,22 +129,52 @@
     $("asTitle").textContent = (cur.name || "").trim() || "جمعية جديدة";
     $("asDel").hidden = !curId || !canWrite; $("asSave").hidden = !canWrite;
     $("asRO").hidden = canWrite;
+    ibanUI(false);
   }
   function setPath(p, v){ const ks = p.split("."); if (ks.length === 1){ cur[p] = v; return; } const arr = cur[ks[0]] || (cur[ks[0]] = []); (arr[+ks[1]] ||= {})[ks[2]] = v; }
-  /* the bank follows the Saudi IBAN: SA + 2 check digits + the bank code (2 digits) + the account.
-     It is written only when the bank box is empty or still holds a name filled in this way. */
-  const SA_BANKS = { "05": "مصرف الإنماء", "10": "البنك الأهلي السعودي", "15": "بنك البلاد", "20": "بنك الرياض", "30": "البنك العربي الوطني", "40": "البنك الأهلي السعودي (سامبا سابقاً)", "45": "البنك السعودي الأول (ساب)", "50": "البنك السعودي الأول (الأول سابقاً)", "55": "البنك السعودي الفرنسي", "60": "بنك الجزيرة", "65": "البنك السعودي للاستثمار", "80": "مصرف الراجحي" };
-  const KNOWN_BANKS = new Set(Object.values(SA_BANKS));
-  function bankFromIban(inp){
-    const iban = String(inp.value || "").replace(/\s+/g, "").toUpperCase();
-    const bankBox = $("asForm").querySelector(`[data-p="bank"]`); if (!bankBox) return;
-    const name = /^SA\d{4}/.test(iban) ? SA_BANKS[iban.slice(4, 6)] : null;
-    const cur = bankBox.value.trim();
-    if (name && (!cur || KNOWN_BANKS.has(cur) || cur === bankBox.dataset.auto) && cur !== name){ bankBox.value = name; bankBox.dataset.auto = name; setPath("bank", name); bankBox.classList.remove("as-auto"); void bankBox.offsetWidth; bankBox.classList.add("as-auto"); }
+  /* البيانات المالية: the IBAN is checked and its bank found in the browser (js/sa-banks.js; nothing is sent anywhere)
+     and kept without spaces. A known bank code fills «البنك أو المصرف» and locks it; an unknown code (or a bank typed
+     before this check existed) lets the person pick from the approved list, marked as chosen by hand. A wrong IBAN can't
+     be saved, and the database rules refuse one that isn't SA + 22 characters. */
+  const IB_MSG = { "bad-prefix": "الآيبان السعودي يبدأ بالحرفين SA", "bad-chars": "يحتوي على رموز غير مسموحة: بعد SA أرقام فقط في الخانات الأربع الأولى", "too-long": "عدد الخانات أكثر من 24 خانة", "bad-checksum": "رقم الآيبان غير صحيح: لم يجتز التحقق الحسابي (MOD-97). راجع الأرقام" };
+  const bankLabel = b => (window.I18n && I18n.lang === "en" ? b.en : b.ar);
+  function ibanUI(fromTyping){
+    const box = $("asForm").querySelector('[data-p="iban"]'), bank = $("asForm").querySelector('[data-p="bank"]'), pick = $("asBankPick"), st = $("asIbSt"), bst = $("asBankSt");
+    if (!box || !bank || !window.SaBanks) return;
+    const r = SaBanks.check(box.value), ok = box.closest(".as-ib").querySelector(".as-ib-ok");
+    cur.iban = r.iban;
+    // the status line under the IBAN
+    st.className = "as-ib-st"; ok.hidden = r.state !== "ok"; box.classList.toggle("bad", !!IB_MSG[r.state]); box.classList.toggle("good", r.state === "ok");
+    if (r.state === "ok"){ st.textContent = "صيغة الآيبان صحيحة"; st.classList.add("good"); st.title = "صحة الصيغة لا تعني وجود الحساب أو التحقق من ملكيته"; }
+    else if (IB_MSG[r.state]){ st.textContent = IB_MSG[r.state]; st.classList.add("bad"); st.title = ""; }
+    else if (r.state === "partial"){ st.textContent = `${r.iban.length} من 24 خانة`; st.title = ""; }
+    else { st.textContent = "24 خانة تبدأ بـ SA، ويمكن لصقه كاملاً"; st.title = ""; }
+    // the bank
+    const typedBefore = !fromTyping && cur.bank && cur.bankSource !== "auto";
+    if (r.bank){ cur.bank = r.bank.ar; cur.bankCode = r.code; cur.bankSource = "auto"; bank.value = bankLabel(r.bank); bank.hidden = false; pick.hidden = true;
+      bst.textContent = r.bank.status === "merged" ? "رمز قديم لبنك مندمج" : r.bank.status === "central" ? "البنك المركزي" : "حُدد تلقائياً من رمز البنك"; bst.className = "as-bank-st auto"; }
+    else if (r.code && r.state !== "bad-chars" && r.state !== "bad-prefix"){
+      // a code that isn't on the list: pick by hand (a bank saved earlier for this IBAN stays as it was)
+      if (cur.bankSource === "auto" || (fromTyping && cur.bankSource !== "manual")){ cur.bank = ""; cur.bankSource = ""; }
+      cur.bankCode = r.code; bank.hidden = true; pick.hidden = false; pick.value = [...pick.options].some(o => o.value === cur.bank) ? cur.bank : "";
+      bst.textContent = cur.bank && cur.bankSource === "manual" ? "تعذر التعرف على البنك · اختيار يدوي" : cur.bank && typedBefore ? `تعذر التعرف على البنك · المحفوظ: ${cur.bank}` : "تعذر التعرف على البنك. اختره يدوياً من القائمة"; bst.className = "as-bank-st warn";
+    } else {
+      // no IBAN (or not one yet): nothing is guessed; an IBAN removed clears the bank
+      if (fromTyping || !r.iban){ if (!r.iban && (fromTyping || cur.bankSource === "auto")){ cur.bank = ""; cur.bankSource = ""; cur.bankCode = ""; } }
+      bank.value = cur.bank && !fromTyping ? cur.bank : (r.iban ? "" : (fromTyping ? "" : cur.bank || "")); bank.hidden = false; pick.hidden = true;
+      bst.textContent = ""; bst.className = "as-bank-st";
+    }
   }
-  $("asForm").addEventListener("input", e => { const p = e.target.dataset.p; if (!p) return; setPath(p, e.target.value); if (p === "name") $("asTitle").textContent = e.target.value.trim() || "جمعية جديدة"; if (p === "iban") bankFromIban(e.target); mark(); });
+  // typing or pasting: Arabic digits, spaces and lower case are fixed, and the number shows in groups of four
+  function onIban(inp){
+    const atEnd = inp.selectionStart === inp.value.length, n = window.SaBanks ? SaBanks.normalize(inp.value) : inp.value;
+    if (atEnd){ inp.value = window.SaBanks ? SaBanks.group(n) : n; }
+    ibanUI(true);
+  }
+  $("asForm").addEventListener("input", e => { const p = e.target.dataset.p; if (!p) return; if (p === "iban"){ onIban(e.target); mark(); return; } setPath(p, e.target.value); if (p === "name") $("asTitle").textContent = e.target.value.trim() || "جمعية جديدة"; mark(); });
   $("asForm").addEventListener("change", e => {
     if (e.target.tagName === "SELECT" && e.target.dataset.p){ setPath(e.target.dataset.p, e.target.value); mark(); }
+    if (e.target.id === "asBankPick"){ cur.bank = e.target.value; cur.bankSource = e.target.value ? "manual" : ""; ibanUI(false); mark(); }
     if (e.target.id === "asLogoFile") pickLogo(e.target.files[0]);
     if (e.target.id === "asLhFile") pickLetterhead(e.target.files[0]);
     if (e.target.id === "asAttFile") pickFiles([...e.target.files]);
@@ -154,6 +186,7 @@
     if (rf){ cur.files.splice(+rf.dataset.rmfile, 1); renderForm(); mark(); }
     if (cl){ cur[cl.dataset.clear] = null; renderForm(); mark(); }
   });
+  $("asForm").addEventListener("focusout", e => { if (e.target.dataset && e.target.dataset.p === "iban" && window.SaBanks) e.target.value = SaBanks.group(e.target.value); });
   function mark(){ dirty = true; $("asState").textContent = "تغييرات غير محفوظة"; }
 
   /* ---------- logo, letterhead and files ---------- */
@@ -209,8 +242,14 @@
     const name = (cur.name || "").trim();
     if (!name){ UI.toast("اسم الجمعية مطلوب", "err"); openG.add("basic"); renderForm(); $("asForm").querySelector('[data-p="name"]').focus(); return; }
     if (items.some(a => a.id !== curId && (a.name || "").trim() === name)){ UI.alert(`توجد جمعية مسجّلة باسم «${name}».`); return; }
+    if (window.SaBanks){
+      const r = SaBanks.check(cur.iban || "");
+      if (r.state !== "empty" && r.state !== "ok"){ UI.toast(r.state === "partial" ? "رقم الآيبان ناقص: 24 خانة تبدأ بـ SA" : IB_MSG[r.state] || "رقم الآيبان غير صحيح", "err"); openG.add("finance"); renderForm(); const ib = $("asForm").querySelector('[data-p="iban"]'); if (ib) ib.focus(); return; }
+      cur.iban = r.iban; if (r.bank){ cur.bank = r.bank.ar; cur.bankCode = r.code; cur.bankSource = "auto"; } else if (!r.iban && cur.bankSource === "auto"){ cur.bank = ""; cur.bankCode = ""; cur.bankSource = ""; }
+    }
     const data = { updatedAt: new Date().toISOString(), updatedBy: me };
     FIELD_KEYS.forEach(k => { data[k] = clean(cur[k] ?? ""); });
+    data.bankCode = cur.bankCode || ""; data.bankSource = cur.bankSource || "";
     // every table of the form (board members, achievements): trimmed rows, empty ones dropped
     GROUPS.filter(g => g.table).forEach(g => { data[g.table.k] = (cur[g.table.k] || []).map(r => Object.fromEntries(Object.entries(r || {}).map(([k, v]) => [k, clean(v)]))).filter(r => Object.values(r).some(Boolean)); });
     data.files = cur.files || []; data.logo = cur.logo || null; data.letterheadFile = cur.letterheadFile || null;

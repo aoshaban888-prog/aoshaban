@@ -2628,3 +2628,12 @@ circle.an-arc{cursor:pointer;outline:none;transition:stroke-width .15s}circle.an
 @media (max-width:640px){.hr-sch-g{grid-template-columns:minmax(0,1fr)}}
 @keyframes asAuto{0%{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 35%,transparent)}100%{box-shadow:0 0 0 0 transparent}}
 .as-auto{animation:asAuto 1.2s ease}
+/* البيانات المالية: IBAN check and bank */
+.as-ib{position:relative;display:block}
+.as-ib-in{font-family:var(--font-mono);font-size:13.5px;letter-spacing:0;padding-right:36px!important;padding-left:10px!important}
+.as-ib-in.good{border-color:var(--ok,#16a34a)}.as-ib-in.bad{border-color:var(--danger)}
+.as-ib-ok{position:absolute;top:50%;right:10px;transform:translateY(-50%);width:20px;height:20px;border-radius:50%;display:grid;place-items:center;background:var(--ok,#16a34a);color:#fff;font-style:normal;font-size:12px;font-weight:700}
+.as-ib-st,.as-bank-st{display:block;margin-top:4px;font-size:12px;color:var(--muted);line-height:1.5}
+.as-ib-st.good{color:var(--ok,#16a34a);font-weight:600}.as-ib-st.bad{color:var(--danger);font-weight:600}
+.as-bank-st.auto{color:var(--accent)}.as-bank-st.warn{color:var(--warn,#b45309);font-weight:600}
+.as-bank[readonly]{background:var(--line-soft);cursor:default}

@@ -299,6 +299,14 @@
     [
       "^تحقق من التواريخ: (.+) قبل تاريخ البداية$",
       "Check the dates: {1} is before the start date"
+    ],
+    [
+      "^(\\d+) من 24 خانة$",
+      "{1} of 24 characters"
+    ],
+    [
+      "^تعذر التعرف على البنك · المحفوظ: (.+)$",
+      "Couldn't identify the bank · saved: {1}"
     ]
   ],
   "strings": {
@@ -793,6 +801,25 @@
     "اسم الجائزة": "Award name",
     "المركز المحقق": "Rank achieved",
     "نطاق الجائزة": "Award scope",
-    "السنة": "Year"
+    "السنة": "Year",
+    "رقم الآيبان (IBAN)": "IBAN",
+    "البنك أو المصرف": "Bank",
+    "يتم تحديد البنك تلقائياً": "The bank is identified automatically",
+    "اختيار البنك يدوياً": "Choose the bank manually",
+    "اختر البنك يدوياً…": "Choose the bank manually…",
+    "صيغة الآيبان صحيحة": "Valid IBAN format",
+    "صحة الصيغة لا تعني وجود الحساب أو التحقق من ملكيته": "A valid format does not confirm that the account exists or who owns it",
+    "الآيبان السعودي يبدأ بالحرفين SA": "A Saudi IBAN starts with SA",
+    "يحتوي على رموز غير مسموحة: بعد SA أرقام فقط في الخانات الأربع الأولى": "Contains characters that aren't allowed: the four characters after SA must be digits",
+    "عدد الخانات أكثر من 24 خانة": "More than 24 characters",
+    "رقم الآيبان غير صحيح: لم يجتز التحقق الحسابي (MOD-97). راجع الأرقام": "Invalid IBAN: it failed the MOD-97 check. Review the digits",
+    "رقم الآيبان ناقص: 24 خانة تبدأ بـ SA": "The IBAN is incomplete: 24 characters starting with SA",
+    "رقم الآيبان غير صحيح": "Invalid IBAN",
+    "24 خانة تبدأ بـ SA، ويمكن لصقه كاملاً": "24 characters starting with SA; you can paste it whole",
+    "حُدد تلقائياً من رمز البنك": "Identified from the bank code",
+    "رمز قديم لبنك مندمج": "Legacy code of a merged bank",
+    "البنك المركزي": "Central bank",
+    "تعذر التعرف على البنك. اختره يدوياً من القائمة": "Couldn't identify the bank. Choose it from the list",
+    "تعذر التعرف على البنك · اختيار يدوي": "Couldn't identify the bank · chosen manually"
   }
 }

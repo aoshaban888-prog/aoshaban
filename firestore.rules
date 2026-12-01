@@ -191,9 +191,15 @@ service cloud.firestore {
       allow read: if allowed();
       allow write: if section("governance");
     }
+    // an IBAN saved on an association: empty, unchanged, or a Saudi IBAN (SA, 4 digits, 18 letters or digits)
+    function ibanOk() {
+      let n = request.resource.data.get("iban", "");
+      return n == "" || n.matches("^SA[0-9]{4}[0-9A-Z]{18}$") || (resource != null && resource.data.get("iban", "") == n);
+    }
     match /associations/{id} {
       allow read: if allowed();
-      allow write: if section("governance");
+      allow create, update: if section("governance") && ibanOk();
+      allow delete: if section("governance");
     }
     // إدارة الجمعيات: documents with expiry dates, and meeting minutes with their decisions
     match /assocDocs/{id} {
