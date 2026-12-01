@@ -1179,6 +1179,19 @@
     "سجل حضور العضو": "Member attendance record",
     "اجتماع إداري": "Administrative meeting",
     "قواعد النصاب": "Quorum rules",
-    "المدير المالي": "Finance director"
+    "المدير المالي": "Finance director",
+    "مسجّل مرتين بحالتين مختلفتين": "is recorded twice with different statuses",
+    "مسجّل": "is recorded",
+    "مرات بحالات مختلفة": "times with different statuses",
+    "اختر الحالة الصحيحة": "Choose the correct status",
+    "قد يكون": "Possibly",
+    "و": "and",
+    "الشخص نفسه، ولم يُدمجا تلقائياً لأن التطابق غير مؤكد.": "may be the same person; they were not merged automatically because the match is not certain.",
+    "دمج بحالة": "Merge as",
+    "دمجهما": "Merge them",
+    "شخصان مختلفان": "Different people",
+    "لتجنّب ذلك في الاجتماعات القادمة وحّد كتابة الاسم بين خانات القيادة وجدول أعضاء المجلس في ملف الجمعية.": "To avoid this in future meetings, spell the name the same way in the leadership fields and the board table of the association's file.",
+    "دُمجت سجلات مكررة": "Duplicate records merged",
+    "حُدّثت بيانات": "Details updated"
   }
 }

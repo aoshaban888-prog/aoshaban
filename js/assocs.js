@@ -248,6 +248,8 @@
     GROUPS.filter(g => g.table).forEach(g => { data[g.table.k] = (cur[g.table.k] || []).map(r => Object.fromEntries(Object.entries(r || {}).map(([k, v]) => [k, clean(v)]))).filter(r => Object.entries(r).some(([k, v]) => k !== "id" && v)); });
     // board members keep a lasting id (meeting attendance links to it); when a new term starts, the outgoing board is kept with its dates
     data.board = (data.board || []).map(r => r.id ? r : { ...r, id: "b" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7) });
+    // the leadership posts point to the board member they are (same name, spelling and spaces aside)
+    if (window.MeetAtt && MeetAtt.sameName){ const L = {}; ["chairman", "viceChairman", "treasurer"].forEach(k => { const r = data[k] && data.board.find(b => MeetAtt.sameName(b.name, data[k])); if (r) L[k] = r.id; }); data.leaders = L; }
     const prevA = curId && byId(curId);
     if (prevA && prevA.boardStart && data.boardStart && data.boardStart !== prevA.boardStart && data.boardStart >= (prevA.boardEnd || prevA.boardStart) && (prevA.board || []).length)
       data.boardHistory = [{ start: prevA.boardStart, end: prevA.boardEnd || "", board: prevA.board, archivedAt: data.updatedAt }, ...(prevA.boardHistory || [])].slice(0, 20);

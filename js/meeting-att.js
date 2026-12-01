@@ -13,7 +13,18 @@
   const T = s => (window.I18n && I18n.t ? I18n.t(s) : s);
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const norm = s => String(s ?? "").replace(/\s+/g, " ").trim();
-  const nkey = s => norm(s).replace(/[أإآ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/[ًٌٍَُِّْـ]/g, "").toLowerCase();
+  // names compared safely: hamza forms, ta marbuta, alef maqsura, diacritics and tatweel are evened out; lkey also drops the spaces («عبد الله» = «عبدالله»)
+  const nkey = s => norm(s).replace(/[أإآٱ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي").replace(/ؤ/g, "و").replace(/ئ/g, "ي").replace(/[ً-ْٰـ]/g, "").toLowerCase();
+  const lkey = s => nkey(s).replace(/ /g, "");
+  const sameName = (a, b) => !!lkey(a) && lkey(a) === lkey(b);
+  // name parts, with «عبد»/«ابو» joined to the next part and «بن/ابن/بنت» left out
+  const parts = s => { const t = nkey(s).split(" ").filter(Boolean), out = []; for (let i = 0; i < t.length; i++){ if ((t[i] === "عبد" || t[i] === "ابو") && t[i + 1]){ out.push(t[i] + t[i + 1]); i++; } else if (!["بن", "ابن", "بنت"].includes(t[i])) out.push(t[i]); } return out; };
+  // not the same spelling, but first and last names agree and one name holds all parts of the other (a middle name left out): the person decides
+  const maybeSame = (a, b) => { if (sameName(a, b)) return false; const x = parts(a), y = parts(b); if (x.length < 2 || y.length < 2 || x[0] !== y[0] || x[x.length - 1] !== y[y.length - 1]) return false; const [s, l] = x.length <= y.length ? [x, y] : [y, x]; return s.every(p => l.includes(p)); };
+  // the same person for sure: the same member id; without ids on both, the same name
+  const certain = (x, y) => x.memberId && y.memberId ? x.memberId === y.memberId : sameName(x.name, y.name);
+  const unsure = (x, y) => !certain(x, y) && ((x.memberId && y.memberId && sameName(x.name, y.name)) || maybeSame(x.name, y.name));
+  const pairKey = (x, y) => [x.key, y.key].sort().join("|");
   const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const isDay = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ""));
   const digits = s => String(s ?? "").replace(/[٠-٩]/g, d => d.charCodeAt(0) - 1632);
@@ -42,20 +53,27 @@
   const cycLabel = c => c && (c.start || c.end) ? `${fmtG(c.start) || "…"} – ${fmtG(c.end) || "…"}` : T("الدورة الحالية");
   // chairman, vice, the other posts as recorded, then members; the record's order inside each rank
   const rank = r => { r = norm(r); if (!r) return 4; if (/نائب/.test(r)) return 1; if (/رئيس/.test(r)) return 0; if (/^عضو/.test(r)) return 3; return 2; };
-  const memberKey = r => r.id || "n:" + nkey(r.name);
+  const memberKey = r => r.id || "n:" + lkey(r.name);
   // the board table of the term; for the current term, the chairman and vice from their own fields join it when the table doesn't list them
   function boardRows(a, c){
-    let rows = (c && c.board || []).filter(r => r && norm(r.name));
+    const rows = [];
+    // the same row twice in the table (same id, or the same name without ids) is one member
+    (c && c.board || []).filter(r => r && norm(r.name)).forEach(r => { const x = { ...r, memberId: r.id || null }; if (!rows.some(y => certain({ memberId: y.id || null, name: y.name }, x))) rows.push(r); });
     if (a && c && c.current){
-      const lead = [[a.chairman, "رئيس مجلس الإدارة"], [a.viceChairman, "نائب رئيس مجلس الإدارة"]].filter(x => norm(x[0]) && !rows.some(r => nkey(r.name) === nkey(x[0]))).map(([name, role]) => ({ name: norm(name), role }));
-      rows = [...lead, ...rows];
+      const L = a.leaders || {}, lead = [];
+      [["chairman", "رئيس مجلس الإدارة"], ["viceChairman", "نائب رئيس مجلس الإدارة"]].forEach(([k, role]) => {
+        const name = norm(a[k]); if (!name) return;
+        const i = rows.findIndex(r => (L[k] && r.id === L[k]) || sameName(r.name, name));
+        if (i >= 0){ if (!norm(rows[i].role)) rows[i] = { ...rows[i], role }; return; } // already in the table: no second record
+        lead.push({ name, role, fromField: k });
+      });
+      return [...lead, ...rows];
     }
     return rows;
   }
   function boardMembers(a, c){
-    const rows = boardRows(a, c);
-    const seen = new Set(), out = [];
-    rows.forEach((r, i) => { const k = nkey(r.name); if (seen.has(k)) return; seen.add(k); out.push({ key: memberKey(r), memberId: r.id || null, name: norm(r.name), role: norm(r.role), photo: typeof r.photo === "string" ? r.photo : (r.photo && r.photo.url) || "", i }); });
+    const rows = boardRows(a, c), out = [];
+    rows.forEach((r, i) => { out.push({ key: memberKey(r), memberId: r.id || null, name: norm(r.name), role: norm(r.role), photo: typeof r.photo === "string" ? r.photo : (r.photo && r.photo.url) || "", i }); });
     return out.sort((x, y) => rank(x.role) - rank(y.role) || x.i - y.i).map(({ i, ...x }) => ({ ...x, status: "", note: "" }));
   }
   function build(a, m, cyc){
@@ -67,10 +85,15 @@
   }
 
   /* ---------- counts and quorum ---------- */
+  function groups(ms){
+    const used = new Set(), out = [];
+    ms.forEach((x, i) => { if (used.has(i)) return; const g = [i]; used.add(i); ms.forEach((y, j) => { if (!used.has(j) && certain(x, y)) { g.push(j); used.add(j); } }); out.push(g); });
+    return out;
+  }
   function stats(att){
-    const ms = att && att.members || [], c = { present: 0, excused: 0, absent: 0 };
-    ms.forEach(x => { if (x.status in c) c[x.status]++; });
-    const total = Math.max(ms.length, +(att && att.eligibleCount) || 0);
+    const ms = att && att.members || [], c = { present: 0, excused: 0, absent: 0 }, gs = groups(ms);
+    gs.forEach(g => { const st = [...new Set(g.map(i => ms[i].status).filter(Boolean))]; if (st.length === 1 && st[0] in c) c[st[0]]++; });
+    const total = Math.max(gs.length, +(att && att.eligibleCount) || 0);
     return { total, ...c, none: Math.max(0, total - c.present - c.excused - c.absent), pct: total ? Math.round(c.present / total * 1000) / 10 : 0 };
   }
   function parseRule(s){
@@ -101,13 +124,46 @@
     const s = v => norm(v).slice(0, 300), st = v => (v in ST ? v : "");
     return { v: 1, source: att.source, cycle: att.cycle || null, committee: s(att.committee), eligibleCount: Math.max(0, parseInt(att.eligibleCount, 10) || 0), builtAt: att.builtAt || "",
       out: { ...OUT, ...(att.out || {}) },
+      distinct: (att.distinct || []).filter(x => typeof x === "string").slice(0, 200),
       members: (att.members || []).filter(x => norm(x.name)).slice(0, 500).map(x => ({ key: String(x.key || uid("x")), memberId: x.memberId || null, name: s(x.name), role: s(x.role), photo: x.photo || "", status: st(x.status), note: s(x.note), ...(x.manual ? { manual: true } : {}) })),
       guests: (att.guests || []).filter(x => norm(x.name)).slice(0, 200).map(x => ({ id: String(x.id || uid("g")), name: s(x.name), role: s(x.role), org: s(x.org), kind: s(x.kind), status: st(x.status), note: s(x.note) })) };
   }
 
   /* ---------- the page ---------- */
   let ctxFn = null, markFn = () => {}, ui = { mid: null, q: "", f: "", sel: new Set() };
-  const C = () => { const c = ctxFn && ctxFn(); if (c && ui.mid !== (c.m.id || c.m)){ ui = { mid: c.m.id || c.m, q: "", f: "", sel: new Set() }; } return c; };
+  const C = () => {
+    const c = ctxFn && ctxFn();
+    if (c && ui.mid !== (c.m.id || c.m)){ ui = { mid: c.m.id || c.m, q: "", f: "", sel: new Set() }; if (c.m.attendance && !c.approved && c.can){ const n = autoMerge(c.m.attendance); if (n){ markFn(); setTimeout(() => UI.toast(`${T("دُمجت سجلات مكررة")}: ${n}`), 50); } } }
+    return c;
+  };
+  // merge the rows idx into one: the row linked to the record keeps its place; its role, else another's; the one status given (or the chosen one); every note
+  function merge(att, idx, status){
+    const ms = att.members, rows = idx.map(i => ms[i]);
+    const keep = rows.find(x => x.memberId) || rows.find(x => !x.manual) || rows[0];
+    const sts = [...new Set(rows.map(x => x.status).filter(Boolean))];
+    const out = { ...keep, role: norm(keep.role) || (rows.find(x => norm(x.role)) || {}).role || "", status: status !== undefined ? status : sts.length === 1 ? sts[0] : keep.status, note: [...new Set(rows.map(x => norm(x.note)).filter(Boolean))].join(" · ") };
+    if (rows.some(x => !x.manual)) delete out.manual;
+    const at = Math.min(...idx); idx.slice().sort((a, b) => b - a).forEach(i => ms.splice(i, 1)); ms.splice(Math.min(at, ms.length), 0, out);
+    return out;
+  }
+  // sure duplicates whose statuses agree (or only one is set) are merged; the others wait for the person
+  function autoMerge(att){
+    let n = 0, again = true;
+    while (again){ again = false; for (const g of groups(att.members)){ if (g.length < 2) continue; const st = new Set(g.map(i => att.members[i].status).filter(Boolean)); if (st.size <= 1){ n += g.length - 1; merge(att, g); again = true; break; } } }
+    return n;
+  }
+  function dupHtml(c){
+    const att = c.m.attendance, ms = att.members || [], ro = !c.can, out = [], dist = new Set(att.distinct || []);
+    const lbl = x => `«${esc(x.name)}»${x.role ? " (" + esc(x.role) + ")" : ""}`, stl = s => T(ST[s] || "لم تُحدَّد");
+    groups(ms).filter(g => g.length > 1).forEach(g => {
+      const x = ms[g[0]];
+      out.push(`<div class="ma-dup" data-dupg="${g.map(i => esc(ms[i].key)).join(",")}"><span><b>${esc(x.name)}</b> ${g.length === 2 ? T("مسجّل مرتين بحالتين مختلفتين") : `${T("مسجّل")} ${g.length} ${T("مرات بحالات مختلفة")}`}: ${g.map(i => stl(ms[i].status)).join(" / ")}. ${T("اختر الحالة الصحيحة")}:</span>${ro ? "" : Object.entries(ST).map(([k, l]) => `<button type="button" class="btn small" data-dupst="${k}">${T(l)}</button>`).join("")}</div>`);
+    });
+    ms.forEach((x, i) => ms.forEach((y, j) => { if (j <= i || !unsure(x, y) || dist.has(pairKey(x, y))) return;
+      const clash = x.status && y.status && x.status !== y.status;
+      out.push(`<div class="ma-dup ma-dup-q" data-pair="${esc(x.key)}|${esc(y.key)}"><span>${T("قد يكون")} ${lbl(x)} ${T("و")} ${lbl(y)} ${T("الشخص نفسه، ولم يُدمجا تلقائياً لأن التطابق غير مؤكد.")}</span>${ro ? "" : (clash ? Object.entries(ST).map(([k, l]) => `<button type="button" class="btn small" data-pairst="${k}">${T("دمج بحالة")} ${T(l)}</button>`).join("") : `<button type="button" class="btn small" data-pairm>${T("دمجهما")}</button>`) + `<button type="button" class="btn small ghost" data-pairno>${T("شخصان مختلفان")}</button>`}</div>`); }));
+    return out.length ? `<div class="ma-dups" role="alert">${out.join("")}<p class="muted-text">${T("لتجنّب ذلك في الاجتماعات القادمة وحّد كتابة الاسم بين خانات القيادة وجدول أعضاء المجلس في ملف الجمعية.")}</p></div>` : "";
+  }
   const $ = id => document.getElementById(id);
 
   function seg(cur, attr, label, ro){
@@ -168,7 +224,7 @@
         <button type="button" class="btn small" data-att="allp">${T("تحديد الجميع حاضراً")}</button>
         <span class="ma-selb">${T("المحددون")} <b id="maSelN">${ui.sel.size}</b>: <button type="button" class="btn small" data-att="sel:present">${T("حاضر")}</button><button type="button" class="btn small" data-att="sel:excused">${T("معتذر")}</button><button type="button" class="btn small" data-att="sel:absent">${T("غائب")}</button></span>
         <button type="button" class="btn small ghost" data-att="reset">${T("إعادة ضبط الحالات")}</button></div>`}`;
-    return `${head}${notes.map(n => `<p class="ma-note-w">${n}</p>`).join("")}${extra}<div id="maKpi">${kpiHtml(c)}</div>${tools}
+    return `${head}${notes.map(n => `<p class="ma-note-w">${n}</p>`).join("")}${extra}<div id="maDups">${dupHtml(c)}</div><div id="maKpi">${kpiHtml(c)}</div>${tools}
       <div class="ma-list" id="maList" role="list">${listHtml(c)}</div>${ro ? "" : `<button type="button" class="ini-add" data-att="addm">+ ${T("إضافة عضو مؤهل")}</button>`}${legacy(m)}`;
   }
   function guestsInner(c){
@@ -204,10 +260,10 @@
   }
   const draw = (k) => { const c = C(); if (!c) return; const b = $("maBody-" + k); if (b) b.innerHTML = k === "att" ? attInner(c) : guestsInner(c); refreshSum(c); };
   const drawList = () => { const c = C(); if (!c) return; const l = $("maList"); if (l) l.innerHTML = listHtml(c); refreshCounts(c); };
-  function refreshCounts(c){ const k = $("maKpi"); if (k) k.innerHTML = kpiHtml(c); const n = $("maSelN"); if (n) n.textContent = ui.sel.size; refreshSum(c); }
+  function refreshCounts(c){ const k = $("maKpi"); if (k) k.innerHTML = kpiHtml(c); const d = $("maDups"); if (d && c.m.attendance) d.innerHTML = dupHtml(c); const n = $("maSelN"); if (n) n.textContent = ui.sel.size; refreshSum(c); }
   function refreshSum(c){ const s = $("maSum-att"); if (s) s.textContent = summary(c); const g = $("maSum-guests"); if (g) g.textContent = c.m.attendance && (c.m.attendance.guests || []).length ? String(c.m.attendance.guests.length) : ""; }
   const member = (c, key) => (c.m.attendance.members || []).find(x => x.key === key);
-  const dupe = (c, name, self) => { const k = nkey(name); return !!k && ((c.m.attendance.members || []).some(x => x !== self && nkey(x.name) === k)); };
+  const dupe = (c, name, self) => !!lkey(name) && (c.m.attendance.members || []).some(x => x !== self && sameName(x.name, name));
 
   document.addEventListener("click", async e => {
     const c = C(); if (!c || !e.target.closest("#mtView")) return;
@@ -222,8 +278,11 @@
       if (!att) return;
       if (k === "sync"){
         const f = cycleFor(c.a, c.m.date), fresh = boardMembers(c.a, att.cycle ? (cycles(c.a).find(x => sameCycle(x, att.cycle)) || f.c) : f.c);
-        const add = fresh.filter(x => !att.members.some(y => y.key === x.key || nkey(y.name) === nkey(x.name)));
-        add.forEach(x => { const at = att.members.findIndex(y => rank(y.role) > rank(x.role)); at < 0 ? att.members.push(x) : att.members.splice(at, 0, x); }); if (add.length){ markFn(); drawList(); } UI.toast(add.length ? `${T("أُضيف")} ${add.length}` : T("القائمة مطابقة لملف الجمعية")); return;
+        let upd = 0;
+        const add = fresh.filter(x => { const y = att.members.find(y => y.key === x.key || certain(y, x) || (!y.memberId && x.memberId && sameName(y.name, x.name))); if (!y) return true;
+          if (x.memberId && !y.memberId){ y.memberId = x.memberId; upd++; } if (norm(x.role) && norm(x.role) !== norm(y.role)){ y.role = x.role; upd++; } return false; });
+        const merged = autoMerge(att); if (upd || merged){ markFn(); drawList(); }
+        add.forEach(x => { const at = att.members.findIndex(y => rank(y.role) > rank(x.role)); at < 0 ? att.members.push(x) : att.members.splice(at, 0, x); }); if (add.length){ markFn(); drawList(); } UI.toast(add.length || upd || merged ? [add.length ? `${T("أُضيف")} ${add.length}` : "", upd ? `${T("حُدّثت بيانات")} ${upd}` : "", merged ? `${T("دُمجت سجلات مكررة")}: ${merged}` : ""].filter(Boolean).join(" · ") : T("القائمة مطابقة لملف الجمعية")); return;
       }
       if (k === "allp"){ att.members.forEach(x => { x.status = "present"; }); markFn(); drawList(); return; }
       if (k.startsWith("sel:")){ if (!ui.sel.size){ UI.toast(T("حدّد الأعضاء أولاً"), "err"); return; } const st = k.slice(4); att.members.forEach(x => { if (ui.sel.has(x.key)) x.status = st; }); ui.sel.clear(); const al = $("maAll"); if (al) al.checked = false; markFn(); drawList(); return; }
@@ -233,6 +292,14 @@
         const g = k === "addceo" ? { id: uid("g"), name: norm(c.a.ceo), role: "المدير التنفيذي", org: c.a.name || "", kind: "المدير التنفيذي", status: "", note: "" } : { id: uid("g"), name: "", role: "", org: "", kind: "ضيف", status: "", note: "" };
         (att.guests ||= []).push(g); markFn(); draw("guests"); if (k === "addg") setTimeout(() => { const r = document.querySelector(`.ma-g[data-gid="${g.id}"] [data-g="name"]`); r && r.focus(); }, 20); return;
       }
+    }
+    const dg = t.closest(".ma-dup");
+    if (dg && att && c.can){
+      const byKey = k => att.members.findIndex(x => x.key === k);
+      const ds = t.closest("[data-dupst]"); if (ds){ merge(att, dg.dataset.dupg.split(",").map(byKey).filter(i => i >= 0), ds.dataset.dupst); markFn(); drawList(); return; }
+      if (dg.dataset.pair){ const [ka, kb] = dg.dataset.pair.split("|"), idx = [byKey(ka), byKey(kb)].filter(i => i >= 0);
+        if (t.closest("[data-pairno]")){ (att.distinct ||= []).push([ka, kb].sort().join("|")); markFn(); refreshCounts(c); return; }
+        const ps = t.closest("[data-pairst]"); if ((ps || t.closest("[data-pairm]")) && idx.length === 2){ merge(att, idx, ps ? ps.dataset.pairst : undefined); markFn(); drawList(); return; } }
     }
     const row = t.closest(".ma-row");
     if (row && att && c.can){
@@ -323,7 +390,7 @@
   function memberRecord(a, meets, row){
     const key = memberKey(row), k = nkey(row.name), out = [];
     meets.filter(m => m.assocId === a.id && m.attendance).forEach(m => {
-      const x = (m.attendance.members || []).find(y => y.key === key || (row.id && y.memberId === row.id) || nkey(y.name) === k);
+      const x = (m.attendance.members || []).find(y => y.key === key || (row.id && y.memberId === row.id) || (!(row.id && y.memberId) && sameName(y.name, row.name)));
       if (x) out.push({ m, status: x.status, role: x.role, note: x.note });
     });
     out.sort((x, y) => String(y.m.date || "").localeCompare(String(x.m.date || "")));
@@ -344,6 +411,6 @@
 
   window.MeetAtt = {
     attach(o){ ctxFn = o.ctx; markFn = o.mark || (() => {}); },
-    sections, outInner, build, boardList: a => boardRows(a, cycles(a)[0]), stats, quorum, result, clean, printHtml, memberRecord, showRecord, memberKey, cycles, cycleFor, parseRule, source: SRC,
+    sections, outInner, build, sameName, autoMerge, boardList: a => boardRows(a, cycles(a)[0]), stats, quorum, result, clean, printHtml, memberRecord, showRecord, memberKey, cycles, cycleFor, parseRule, source: SRC,
   };
 })();

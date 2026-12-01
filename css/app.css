@@ -2988,3 +2988,6 @@ circle.an-arc{cursor:pointer;outline:none;transition:stroke-width .15s}circle.an
 @media (max-width:520px){.ma-dlg .ma-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
 .ma-cyc,.ma-tools .select,.ma-g .select,.ma-style .select{padding-block:0;line-height:normal}
 .ma-cyc{max-width:100%;min-width:0}
+.ma-dups{display:flex;flex-direction:column;gap:6px}.ma-dups .muted-text{margin:0;font-size:12px}
+.ma-dup{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:8px 12px;border-radius:10px;border:1px solid color-mix(in srgb,#ea580c 35%,transparent);background:color-mix(in srgb,#ea580c 8%,transparent);font-size:13px}
+.ma-dup>span{flex:1 1 260px}.ma-dup-q{border-color:var(--line);background:var(--line-soft)}
