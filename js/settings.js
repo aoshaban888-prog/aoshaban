@@ -168,11 +168,11 @@
       const me = p.id === myEmail;
       sel.disabled = me;
       if (me) tr.querySelector(".u-act").innerHTML = '<span class="muted-text">أنت</span>';
-      sel.addEventListener("change", () => db.collection("allowed").doc(p.id).update({ role: sel.value }).catch(err => { console.error(err); uMsg("تعذّر تغيير الدور", "err"); }));
+      sel.addEventListener("change", () => db.collection("allowed").doc(p.id).update({ role: sel.value }).then(() => { window.Audit && Audit.log("user.role", "allowed", p.id, p.id, { role: sel.value }); }).catch(err => { console.error(err); uMsg("تعذّر تغيير الدور", "err"); }));
       const rm = [...tr.querySelectorAll("button")].find(b => !b.classList.contains("u-reset"));
       if (rm && !me) rm.addEventListener("click", async () => {
         if (!(await UI.confirm(`إزالة ${p.id}؟ لن يتمكن من فتح الموقع بعدها.`, { ok: "إزالة", danger: true }))) return;
-        db.collection("allowed").doc(p.id).delete().catch(err => { console.error(err); uMsg("تعذّرت الإزالة", "err"); });
+        db.collection("allowed").doc(p.id).delete().then(() => { window.Audit && Audit.log("user.remove", "allowed", p.id, p.id); }).catch(err => { console.error(err); uMsg("تعذّرت الإزالة", "err"); });
       });
       body.append(tr);
     });
@@ -200,6 +200,7 @@
         } finally { await sec.auth().signOut().catch(() => {}); }
       }
       await db.collection("allowed").doc(email).set({ name: $("uName").value.trim(), role: $("uRole").value, addedAt: new Date().toISOString(), addedBy: myEmail });
+      window.Audit && Audit.log("user.add", "allowed", email, email, { role: $("uRole").value });
       $("uEmail").value = ""; $("uName").value = ""; $("uPass").value = ""; uMsg("أُضيف. " + note, "ok");
     } catch (err){ console.error(err); uMsg(err && err.code === "permission-denied" ? "تحتاج صلاحية مدير لإضافة أشخاص" : "تعذّرت الإضافة", "err"); }
   }

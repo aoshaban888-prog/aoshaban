@@ -3081,3 +3081,5 @@ body.ndv-open{overflow:hidden}
 .ai-legacy{margin-top:12px;padding:12px;border:1px dashed color-mix(in srgb,#ea580c 45%,var(--line));border-radius:12px;background:color-mix(in srgb,#ea580c 6%,transparent);font-size:13px}
 .ai-legacy-t{max-height:240px;overflow:auto;white-space:pre-line;padding:8px 10px;margin:6px 0;border-radius:8px;background:var(--surface);border:1px solid var(--line-soft)}
 .ai-legacy-a{display:flex;flex-wrap:wrap;gap:8px}.ai-legacy ul{margin:4px 0 0;padding-inline-start:18px}
+
+.og-frozen{margin:0 0 12px;padding:10px 14px;border-radius:10px;border:1px solid color-mix(in srgb,var(--ok) 35%,transparent);background:color-mix(in srgb,var(--ok) 9%,transparent);font-size:13.5px}

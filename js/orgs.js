@@ -31,7 +31,7 @@
   const left = d => d < 0 ? `منذ ${-d} ${-d === 1 ? "يوم" : "يوماً"}` : d === 0 ? "اليوم" : `بعد ${d} ${d === 1 ? "يوم" : "يوماً"}`;
   const STAGES = { none: ["غير معتمدة", "var(--muted)"], draft: ["مسودة", "var(--info)"], review: ["قيد المراجعة", "var(--warn)"], approved: ["معتمدة", "var(--ok)"], due: ["تقترب المراجعة", "#ca8a04"], late: ["فات موعد المراجعة", "var(--danger)"], cancelled: ["ملغاة", "var(--muted)"] };
 
-  let db = null, me = "", can = false, docs = [], meets = [], unsubs = [];
+  let db = null, me = "", can = false, admin = false, docs = [], meets = [], unsubs = [];
   let pid = null, ptab = "overview", polAll = false;
 
   /* ---------- derived data ---------- */
@@ -125,7 +125,7 @@
   async function removeDoc(id){
     const x = docs.find(d => d.id === id); if (!x) return;
     if (!(await UI.confirm(`حذف «${x.title || x.kind}» من وثائق ${assocName(x.assocId)}؟`, { ok: "حذف", danger: true }))) return;
-    try { await db.collection("assocDocs").doc(id).delete(); UI.toast("حُذفت الوثيقة"); } catch { UI.toast("تعذّر الحذف", "err"); }
+    try { const dd = docs.find(x => x.id === id) || {}; await db.collection("assocDocs").doc(id).delete(); window.Audit && Audit.log("doc.delete", "assocDocs", id, [dd.title || dd.kind || "", assocName(dd.assocId)].filter(Boolean).join(" · ")); UI.toast("حُذفت الوثيقة"); } catch { UI.toast("تعذّر الحذف", "err"); }
   }
   function docsTable(list, showAssoc){
     if (!list.length) return `<p class="ig-empty">لا توجد وثائق مسجّلة بعد.${can ? " أضف الترخيص وشهادة التسجيل وغيرها لتصلك تنبيهات قبل انتهائها." : ""}</p>`;
@@ -208,14 +208,29 @@
         ${can ? `<div class="ai-legacy-a">${items.length === 1 ? '<button type="button" class="btn small" data-m="mlink">إضافة النص إلى قرارات البند ١</button>' : ""}<button type="button" class="btn small ghost" data-m="mdone">تمت المراجعة، إخفاء النص</button></div>` : ""}` : ""}
       ${rest.length ? `<p class="muted-text">قرارات محفوظة لم ترتبط ببند من جدول الأعمال (تبقى في «متابعة تنفيذ القرارات»):</p><ul>${rest.map(d => `<li>${d.topic ? `<b>${esc(d.topic)}:</b> ` : ""}${esc(d.text)}</li>`).join("")}</ul>` : ""}</div>`;
   }
+  function lockApproved(box){
+    box.querySelectorAll(".og-mform input, .og-mform select, .og-mform textarea, .og-mform button").forEach(el => { if (!el.closest('[data-sec="dec"]') && !el.closest(".og-file")) el.disabled = true; });
+    box.querySelectorAll('.og-moremenu [data-m="del"]').forEach(b => b.remove());
+    const mb = box.querySelector(".og-more"); if (mb && !mb.querySelector(".og-moremenu button")) mb.remove();
+    const f = box.querySelector(".og-mform"); if (f) f.insertAdjacentHTML("beforebegin", '<p class="og-frozen" role="status">المحضر معتمد: لا يعدّله ولا يحذفه إلا مدير النظام. يمكنك إرفاق المحضر الموقّع ومتابعة تنفيذ القرارات.</p>');
+  }
   // what the attendance module works on: the meeting being edited and its association
   function mctx(){ return mt ? { m: mt.data, a: window.Assocs ? Assocs.byId(mt.data.assocId) : null, can, approved: mt.data.status === "approved" } : null; }
   const markM = () => { mt.dirty = true; const s = $("mtState"); if (s) s.textContent = "تغييرات غير محفوظة"; if (bar) bar.dirty(); };
+  // minutes saved as approved are frozen: only an admin changes or removes them; anyone in the section may still attach the
+  // signed copy and follow up the decisions (the same limits are in firestore.rules › meetings)
+  const frozen = () => { const s = mt && mt.id ? meets.find(x => x.id === mt.id) : null; return !!(s && s.status === "approved" && !admin); };
   async function saveMeeting(quiet){
     if (!db || !can || !mt) return false;
     const m = mt.data;
     if (!m.assocId){ UI.toast("اختر الجمعية", "err"); return false; }
     const now = new Date().toISOString();
+    if (frozen()){
+      const patch = { file: m.file || null, decisions: (m.decisions || []).filter(d => (d.text || "").trim() || (d.topic || "").trim() || d.taskId).map(d => ({ id: d.id || uid("q"), topic: (d.topic || "").trim(), text: (d.text || "").trim(), owner: (d.owner || "").trim(), due: d.due || null, taskId: d.taskId || null, done: !!d.done })), updatedAt: now, updatedBy: me };
+      try { await db.collection("meetings").doc(mt.id).set(patch, { merge: true }); mt.data = { ...m, ...patch }; mt.dirty = false; if (bar) bar.clean(now); if (!quiet) UI.toast("حُفظ الاجتماع"); drawMeetings(); return true; }
+      catch (e){ console.error(e); UI.toast(e && e.code === "permission-denied" ? "المحضر معتمد؛ لا يُعدَّل إلا المرفق ومتابعة القرارات" : "تعذّر الحفظ", "err"); return false; }
+    }
+    const wasApproved = (() => { const s = mt.id ? meets.find(x => x.id === mt.id) : null; return !!(s && s.status === "approved"); })();
     const data = { assocId: m.assocId, type: m.type || MEET_TYPES[0], number: (m.number || "").trim(), status: MEET_ST[m.status] ? m.status : "planned", date: m.date || null, time: m.time || "", endTime: m.endTime || "", session: (m.session || "").trim(), place: (m.place || "").trim(),
       attendees: m.attendees || "", absent: m.absent || "", agenda: Array.isArray(m.items) ? m.items.map(x => nz(x.title)).filter(Boolean).join("\n") : m.agenda || "",
       items: Array.isArray(m.items) ? m.items.filter(x => nz(x.title) || nz(x.decisions)).map(x => ({ id: x.id || uid("i"), title: nz(x.title).slice(0, 2000), decisions: String(x.decisions || "").trim().slice(0, 20000) })) : (m.items || null),
@@ -228,6 +243,9 @@
     try {
       if (mt.id) await db.collection("meetings").doc(mt.id).set(data, { merge: true });
       else { mt.id = uid("m"); await db.collection("meetings").doc(mt.id).set({ ...data, createdAt: now, createdBy: me }); }
+      const what = `${data.type || ""}${data.number ? " " + data.number : ""} · ${assocName(data.assocId)}`;
+      if (!wasApproved && data.status === "approved") window.Audit && Audit.log("meeting.approve", "meetings", mt.id, what, { date: data.date || "" });
+      if (wasApproved && data.status !== "approved") window.Audit && Audit.log("meeting.unapprove", "meetings", mt.id, what, { status: data.status });
       mt.data = { ...m, ...data }; mt.dirty = false; if (bar) bar.clean(now); if (!quiet) UI.toast("حُفظ الاجتماع"); drawMeetings(); return true;
     } catch (e){ console.error(e); UI.toast("تعذّر الحفظ", "err"); return false; }
   }
@@ -377,7 +395,7 @@
     $("mtNew").hidden = !can || !!mt;
     if (bar) bar.setVisible(!!mt && can);
     if (!db){ box.innerHTML = '<p class="muted-text">سجّل الدخول لعرض الاجتماعات</p>'; return; }
-    if (mt){ if (window.MinutesTpl) MinutesTpl.hide(); box.innerHTML = meetingForm(); return; }
+    if (mt){ if (window.MinutesTpl) MinutesTpl.hide(); box.innerHTML = meetingForm(); if (frozen()) lockApproved(box); return; }
     const list = meets.filter(m => !mAssoc || m.assocId === mAssoc).sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")));
     const decs = list.flatMap(m => (m.decisions || []).map(d => ({ m, d })));
     const open = decs.filter(x => !decisionDone(x.d)).length;
@@ -547,7 +565,7 @@
       if (k === "totask") decisionToTask(i);
       if (k === "task"){ const d = mt.data.decisions[i]; if (d && d.taskId){ if (taskOf(d)) TaskDetail.open(d.taskId); else UI.toast("المهمة غير متاحة لك", "err"); } }
       if (k === "unfile"){ mt.data.file = null; markM(); drawMeetings(); }
-      if (k === "del"){ if (!(await UI.confirm("حذف الاجتماع ومحضره نهائياً؟ المهام التي أُنشئت من قراراته تبقى.", { ok: "حذف", danger: true }))) return; try { await db.collection("meetings").doc(mt.id).delete(); mt = null; UI.toast("حُذف الاجتماع"); drawMeetings(); } catch { UI.toast("تعذّر الحذف", "err"); } }
+      if (k === "del"){ if (frozen()) return; if (!(await UI.confirm("حذف الاجتماع ومحضره نهائياً؟ المهام التي أُنشئت من قراراته تبقى.", { ok: "حذف", danger: true }))) return; try { const md = mt.data; await db.collection("meetings").doc(mt.id).delete(); window.Audit && Audit.log("meeting.delete", "meetings", mt.id, `${md.type || ""}${md.number ? " " + md.number : ""} · ${assocName(md.assocId)}`, { date: md.date || "", status: md.status || "" }); mt = null; UI.toast("حُذف الاجتماع"); drawMeetings(); } catch { UI.toast("تعذّر الحذف", "err"); } }
     }
   });
   document.addEventListener("input", e => {
@@ -598,7 +616,7 @@
     db = d; me = user ? user.email : ""; docs = []; meets = []; can = false; mt = null;
     if (!db){ redraw(); return; }
     db.collection("allowed").doc(me).get().then(s => {
-      const p = s.exists ? s.data() : {}; can = p.role === "admin" || !p.sections || p.sections.includes("governance");
+      const p = s.exists ? s.data() : {}; admin = p.role === "admin"; can = admin || !p.sections || p.sections.includes("governance");
       if (!can){ redraw(); emit(); return; }
       unsubs.push(db.collection("assocDocs").onSnapshot(s => { docs = s.docs.map(x => ({ id: x.id, ...x.data() })); redraw(); emit(); }, e => console.warn("assocDocs", e.code || e)));
       unsubs.push(db.collection("meetings").onSnapshot(s => { meets = s.docs.map(x => ({ id: x.id, ...x.data() }));

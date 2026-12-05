@@ -33,10 +33,10 @@
 <meta name="apple-mobile-web-app-title" content="نَسَق">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="apple-touch-icon" href="/img/icons/apple-touch-icon.png?v=n2">
-<script src="js/boot.js?v=20261201q"></script>
-<script src="js/i18n.js?v=20261201q"></script>
-<link rel="stylesheet" href="css/library.css?v=20261201q">
-<link rel="stylesheet" href="css/app.css?v=20261201q">
+<script src="js/boot.js?v=20261205a"></script>
+<script src="js/i18n.js?v=20261205a"></script>
+<link rel="stylesheet" href="css/library.css?v=20261205a">
+<link rel="stylesheet" href="css/app.css?v=20261205a">
 </head>
 <body>
 <div class="login" id="login" hidden>
@@ -968,6 +968,7 @@
         <button type="button" role="tab" data-atab="users" aria-selected="false">المستخدمون</button>
         <button type="button" role="tab" data-atab="links" aria-selected="false">الربط</button>
         <button type="button" role="tab" data-atab="backup" aria-selected="false">النسخ الاحتياطي</button>
+        <button type="button" role="tab" data-atab="audit" aria-selected="false">سجل العمليات</button>
       </div>
       <p class="s-msg" id="sMsg" role="status"></p>
       <p class="muted-text s-signin" id="sSignin">سجّل الدخول لحفظ الإعدادات. التغييرات هنا تظهر فوراً لكنها لا تُحفظ قبل تسجيل الدخول</p>
@@ -1062,6 +1063,10 @@
           </div>
         </section>
 
+        <section class="card wide" data-atab="audit" aria-labelledby="sAudit" hidden><div class="card-h"><h2 id="sAudit">سجل العمليات</h2><button class="btn small ghost" type="button" id="auditReload">تحديث</button></div>
+          <p class="muted-text">العمليات الحساسة: حذف الجمعيات والاجتماعات والوثائق والطلبات، واعتماد المحاضر وإلغاؤه، وإلغاء الخطابات وحذفها، وتغيير المستخدمين وصلاحياتهم.</p>
+          <div id="auditList"></div>
+        </section>
         <section class="card wide" data-atab="backup" aria-labelledby="sBk" hidden><div class="card-h"><h2 id="sBk">النسخ الاحتياطي الشامل</h2></div>
           <p class="muted-text">ملف JSON واحد فيه كل بيانات الموقع التي يقرأها حسابك: الإعدادات والمستخدمون واللوائح والجمعيات والكليشات والخطابات وسجلاتها والطلبات والمهام بتعليقاتها وسجلها والمشاريع ووثائق المبادرات والاستبيانات بردودها وقائمة الملفات. بياناتك الشخصية في «إدارة حياتي الشخصية» تُضمَّن لك وحدك، ولا تُضمَّن بيانات غيرك الشخصية. ملفات الخطوط لا تُضمَّن لحجمها وترخيصها.</p>
           <div class="hr-actions"><button class="btn primary" type="button" id="bkAll">تنزيل نسخة احتياطية شاملة</button><span class="muted-text" id="bkAllState"></span></div>
@@ -1373,53 +1378,54 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js" defer></script>
-<script src="js/prefs.js?v=20261201q" defer></script>
-<script src="js/ui.js?v=20261201q" defer></script>
-<script src="js/nasaq-dt.js?v=20261201q" defer></script>
-<script src="js/library.js?v=20261201q" defer></script>
+<script src="js/prefs.js?v=20261205a" defer></script>
+<script src="js/ui.js?v=20261205a" defer></script>
+<script src="js/nasaq-dt.js?v=20261205a" defer></script>
+<script src="js/audit.js?v=20261205a" defer></script>
+<script src="js/library.js?v=20261205a" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/adhan@4.4.3/lib/bundles/adhan.umd.min.js" defer></script>
-<script src="js/cloud.js?v=20261201q" defer></script>
-<script src="js/task-core.js?v=20261201q" defer></script>
-<script src="js/smart-task.js?v=20261201q" defer></script>
-<script src="js/reminders.js?v=20261201q" defer></script>
-<script src="js/life.js?v=20261201q" defer></script>
-<script src="js/home.js?v=20261201q" defer></script>
-<script src="js/calendar.js?v=20261201q" defer></script>
-<script src="js/gcal.js?v=20261201q" defer></script>
-<script src="js/focus.js?v=20261201q" defer></script>
-<script src="js/tasks.js?v=20261201q" defer></script>
-<script src="js/task-detail.js?v=20261201q" defer></script>
-<script src="js/slider.js?v=20261201q" defer></script>
-<script src="js/settings.js?v=20261201q" defer></script>
-<script src="js/fonts.js?v=20261201q" defer></script>
-<script src="js/achievements.js?v=20261201q" defer></script>
-<script src="js/hr.js?v=20261201q" defer></script>
-<script src="js/sa-banks.js?v=20261201q" defer></script>
-<script src="js/form-bar.js?v=20261201q" defer></script>
-<script src="js/assocs.js?v=20261201q" defer></script>
-<script src="js/doc-engine.js?v=20261201q" defer></script>
-<script src="js/minutes-tpl.js?v=20261201q" defer></script>
-<script src="js/agenda-items.js?v=20261201q" defer></script>
-<script src="js/meeting-att.js?v=20261201q" defer></script>
-<script src="js/orgs.js?v=20261201q" defer></script>
-<script src="js/projects.js?v=20261201q" defer></script>
-<script src="js/forms.js?v=20261201q" defer></script>
-<script src="js/initiatives.js?v=20261201q" defer></script>
-<script src="js/requests.js?v=20261201q" defer></script>
-<script src="js/table-tools.js?v=20261201q" defer></script>
-<script src="js/login.js?v=20261201q" defer></script>
-<script src="js/backup.js?v=20261201q" defer></script>
-<script src="js/notif.js?v=20261201q" defer></script>
-<script src="js/nav.js?v=20261201q" defer></script>
-<script src="js/pwa.js?v=20261201q" defer></script>
-<script src="js/shell.js?v=20261201q" defer></script>
-<script src="js/presence.js?v=20261201q" defer></script>
+<script src="js/cloud.js?v=20261205a" defer></script>
+<script src="js/task-core.js?v=20261205a" defer></script>
+<script src="js/smart-task.js?v=20261205a" defer></script>
+<script src="js/reminders.js?v=20261205a" defer></script>
+<script src="js/life.js?v=20261205a" defer></script>
+<script src="js/home.js?v=20261205a" defer></script>
+<script src="js/calendar.js?v=20261205a" defer></script>
+<script src="js/gcal.js?v=20261205a" defer></script>
+<script src="js/focus.js?v=20261205a" defer></script>
+<script src="js/tasks.js?v=20261205a" defer></script>
+<script src="js/task-detail.js?v=20261205a" defer></script>
+<script src="js/slider.js?v=20261205a" defer></script>
+<script src="js/settings.js?v=20261205a" defer></script>
+<script src="js/fonts.js?v=20261205a" defer></script>
+<script src="js/achievements.js?v=20261205a" defer></script>
+<script src="js/hr.js?v=20261205a" defer></script>
+<script src="js/sa-banks.js?v=20261205a" defer></script>
+<script src="js/form-bar.js?v=20261205a" defer></script>
+<script src="js/assocs.js?v=20261205a" defer></script>
+<script src="js/doc-engine.js?v=20261205a" defer></script>
+<script src="js/minutes-tpl.js?v=20261205a" defer></script>
+<script src="js/agenda-items.js?v=20261205a" defer></script>
+<script src="js/meeting-att.js?v=20261205a" defer></script>
+<script src="js/orgs.js?v=20261205a" defer></script>
+<script src="js/projects.js?v=20261205a" defer></script>
+<script src="js/forms.js?v=20261205a" defer></script>
+<script src="js/initiatives.js?v=20261205a" defer></script>
+<script src="js/requests.js?v=20261205a" defer></script>
+<script src="js/table-tools.js?v=20261205a" defer></script>
+<script src="js/login.js?v=20261205a" defer></script>
+<script src="js/backup.js?v=20261205a" defer></script>
+<script src="js/notif.js?v=20261205a" defer></script>
+<script src="js/nav.js?v=20261205a" defer></script>
+<script src="js/pwa.js?v=20261205a" defer></script>
+<script src="js/shell.js?v=20261205a" defer></script>
+<script src="js/presence.js?v=20261205a" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/docx-preview@0.3.2/dist/docx-preview.min.js" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js" defer></script>
-<script src="js/dash.js?v=20261201q" defer></script>
-<script src="js/analytics.js?v=20261201q" defer></script>
-<script src="js/dash-custom.js?v=20261201q" defer></script>
-<script src="js/followups.js?v=20261201q" defer></script>
+<script src="js/dash.js?v=20261205a" defer></script>
+<script src="js/analytics.js?v=20261205a" defer></script>
+<script src="js/dash-custom.js?v=20261205a" defer></script>
+<script src="js/followups.js?v=20261205a" defer></script>
 </body>
 </html>

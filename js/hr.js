@@ -1654,6 +1654,7 @@ ${HELLO}
     const now = new Date().toISOString();
     try {
       for (let i = 0; i < ids.length; i += 400){ const b = db.batch(); ids.slice(i, i + 400).forEach(id => b.update(db.collection("hrLetters").doc(id), { status: "cancelled", cancelReason: v.choice, cancelNote: v.note, cancelledBy: me, cancelledAt: now })); await b.commit(); }
+      ids.forEach(id => { const l = letters.find(x => x.id === id) || {}; window.Audit && Audit.log("letter.cancel", "hrLetters", id, [l.ref, l.title].filter(Boolean).join(" · "), { reason: v.choice || "" }); });
       picked.clear(); UI.toast(ids.length === 1 ? "أُلغي الخطاب" : `أُلغي ${ids.length} خطابات`);
     } catch (e){ console.error(e); UI.toast("تعذّر الإلغاء", "err"); }
   }
@@ -1675,7 +1676,7 @@ ${HELLO}
       if (off){
         tr.classList.add("hr-off"); const cx = tr.querySelector(".hr-del"); if (cx) cx.remove();
         if (P.admin){ const del = document.createElement("button"); del.type = "button"; del.className = "btn small ghost danger-text"; del.textContent = "حذف نهائي";
-          del.addEventListener("click", async () => { if (await UI.confirm(`حذف الخطاب الملغى ${l.ref} نهائياً من السجل؟`, { ok: "حذف", danger: true })) db.collection("hrLetters").doc(l.id).delete().then(() => UI.toast("حُذف الخطاب")).catch(() => UI.toast("تعذّر الحذف", "err")); });
+          del.addEventListener("click", async () => { if (await UI.confirm(`حذف الخطاب الملغى ${l.ref} نهائياً من السجل؟`, { ok: "حذف", danger: true })) db.collection("hrLetters").doc(l.id).delete().then(() => { window.Audit && Audit.log("letter.delete", "hrLetters", l.id, [l.ref, l.title].filter(Boolean).join(" · ")); UI.toast("حُذف الخطاب"); }).catch(() => UI.toast("تعذّر الحذف", "err")); });
           tr.querySelector(".u-act").append(del); }
       }
       tr.querySelector(".hr-pv").addEventListener("click", () => { const head = heads.find(h => h.id === l.headId) || null; preview(l, head, partsOf(l, head), { title: `${l.ref} · ${l.title}` }); });

@@ -225,10 +225,14 @@
   }
 
   /* ---------- open, save, delete ---------- */
+  const FIN = ["iban", "bank", "bankCode", "bankSource", "vatNo", "fiscalYear"];
+  const finRef = id => db.collection("associations").doc(id).collection("private").doc("finance");
   async function open(id){
     const a = id ? byId(id) : null; if (id && !a) return;
     if (cur && !(await bar.guard())) return;
     cur = a ? JSON.parse(JSON.stringify(a)) : { name: "", board: [], files: [] }; curId = a ? a.id : null; dirty = false;
+    // the financial fields from their private record (the copy in the main record is the fallback while step 2 is pending)
+    if (a && db){ try { const f = await finRef(a.id).get(); if (f.exists){ const d = f.data(); FIN.forEach(k => { if (d[k] !== undefined) cur[k] = d[k]; }); } } catch (e){ console.error("finance read", e && e.code); } }
     openG = new Set(["basic"]); $("asState").textContent = ""; bar.clean(a && a.updatedAt);
     renderList(); renderForm(); window.scrollTo(0, 0);
     if (!a) setTimeout(() => { const n = $("asForm").querySelector('[data-p="name"]'); if (n) n.focus(); }, 50);
@@ -261,9 +265,13 @@
     if (prevA && prevA.boardStart && data.boardStart && data.boardStart !== prevA.boardStart && data.boardStart >= (prevA.boardEnd || prevA.boardStart) && (prevA.board || []).length)
       data.boardHistory = [{ start: prevA.boardStart, end: prevA.boardEnd || "", board: prevA.board, archivedAt: data.updatedAt }, ...(prevA.boardHistory || [])].slice(0, 20);
     data.files = cur.files || []; data.logo = cur.logo || null; data.letterheadFile = cur.letterheadFile || null; data.headId = cur.headId || "";
+    // which financial fields are filled (no values): what the completion bar needs once the values leave the main record
+    const fin = Object.fromEntries(FIN.map(k => [k, clean(cur[k] ?? "")]));
+    data.fin = { iban: !!fin.iban, bank: !!fin.bank, vatNo: !!fin.vatNo, fiscalYear: !!fin.fiscalYear }; data.finMoved = true;
     try {
       if (curId) await db.collection("associations").doc(curId).set(data, { merge: true });
       else { data.createdAt = data.updatedAt; data.createdBy = me; const id = "a" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); await db.collection("associations").doc(id).set(data); curId = id; }
+      await finRef(curId).set({ ...fin, updatedAt: data.updatedAt, updatedBy: me });
       cur = { ...cur, ...data }; dirty = false; renderForm(); UI.toast("حُفظت بيانات الجمعية");
       return true;
     } catch (e){ console.error("association save failed", e && e.code); UI.toast("تعذّر الحفظ. بياناتك باقية في النموذج", "err"); return false; }
@@ -296,7 +304,9 @@
     if (!(await confirmDelete(a))) return;
     try {
       for (let i = 0; i < (a.lhChunks || 0); i++) await db.collection("letterheads").doc(`${a.id}_${i}`).delete().catch(() => {});
+      await finRef(a.id).delete().catch(() => {});
       await db.collection("associations").doc(a.id).delete();
+      window.Audit && Audit.log("assoc.delete", "associations", a.id, a.name || "", { license: a.license || "" });
       if (!curId || curId === a.id){ cur = null; curId = null; dirty = false; bar.clean(); }
       renderList(); UI.toast("حُذفت الجمعية");
     } catch (e){ console.error("association delete failed", e && e.code); UI.toast("تعذّر الحذف", "err"); }
@@ -565,14 +575,29 @@
     db = d; me = user ? user.email : ""; items = []; loaded = false; canWrite = false;
     if (!db){ cur = null; renderList(); return; }
     db.collection("allowed").doc(me).get().then(a => {
-      const p = a.exists ? a.data() : {}; canWrite = p.role === "admin" || !p.sections || p.sections.includes("governance");
+      const p = a.exists ? a.data() : {}; canWrite = p.role === "admin" || !p.sections || p.sections.includes("governance"); copyFinance();
       renderList(); if (cur) renderForm();
     }).catch(() => {});
     unsub = db.collection("associations").onSnapshot(s => {
-      items = s.docs.map(x => ({ id: x.id, ...x.data() })); loaded = true; renderList();
+      items = s.docs.map(x => ({ id: x.id, ...x.data() })); loaded = true; renderList(); copyFinance();
       window.dispatchEvent(new CustomEvent("app:assocs", { detail: items }));
     }, e => { console.error(e); loaded = true; renderList(); });
     renderList();
+  }
+  let copying = false;
+  async function copyFinance(){
+    if (copying || !db || !canWrite) return; const todo = items.filter(a => !a.finMoved); if (!todo.length) return; copying = true;
+    let n = 0;
+    try {
+      for (const a of todo){
+        const fin = Object.fromEntries(FIN.map(k => [k, typeof a[k] === "string" ? a[k].trim() : (a[k] ?? "")]));
+        await finRef(a.id).set({ ...fin, updatedAt: new Date().toISOString(), updatedBy: me, copiedFromMain: true }, { merge: true });
+        await db.collection("associations").doc(a.id).set({ finMoved: true, fin: { iban: !!fin.iban, bank: !!fin.bank, vatNo: !!fin.vatNo, fiscalYear: !!fin.fiscalYear } }, { merge: true });
+        n++;
+      }
+      if (n) window.Audit && Audit.log("assoc.finance", "associations", "", "نسخ البيانات المالية إلى السجل الخاص (المرحلة الأولى)", { count: n });
+    } catch (e){ console.error("finance copy", e && e.code); }
+    finally { copying = false; }
   }
   window.addEventListener("app:db", e => connect(e.detail));
   if (window.appDb) connect({ db: window.appDb, user: window.appUser });

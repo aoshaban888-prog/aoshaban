@@ -69,7 +69,14 @@
       const old = requests.filter(r => needsEmails(r.stages) || !Array.isArray(r.currentApprovers));
       for (const r of old){
         const st = normStages(r.stages);
-        await db.collection("requests").doc(r.id).update({ stages: st, currentApprovers: r.status === "pending" && st[r.stageIndex || 0] ? st[r.stageIndex || 0].emails : [] });
+        await db.collection("requests").doc(r.id).update({ stages: st, currentApprovers: r.status === "pending" && st[r.stageIndex || 0] ? st[r.stageIndex || 0].emails : [], involved: involvedOf(st, r.submittedBy, r.involved) });
+      }
+      // requests saved before «involved» existed: everyone who acted on them (history) stays able to read them
+      const missing = requests.filter(r => !Array.isArray(r.involved) || involvedOf(r.stages, r.submittedBy, [...(r.involved || []), ...(r.history || []).map(h => h.by)]).some(e => !r.involved.includes(e)));
+      for (let i = 0; i < missing.length; i += 400){
+        const b = db.batch();
+        missing.slice(i, i + 400).forEach(r => b.update(db.collection("requests").doc(r.id), { involved: involvedOf(r.stages, r.submittedBy, [...(r.involved || []), ...(r.history || []).map(h => h.by)]) }));
+        await b.commit();
       }
     } catch (e){ console.error(e); }
     finally { fixing = false; }
@@ -78,6 +85,14 @@
   let delegs = {};
   const activeDeleg = e => { const d = delegs[e]; const t = Date.now(); return d && t >= d.startMs && t < d.endMs ? d : null; };
   // whose approval I give on this request: my own, or an approver I stand in for (null when neither)
+  // the people a request concerns: whoever made it, the approvers of all its stages, and the stand-ins those approvers named
+  // (active now). Only they and an admin can read it (firestore.rules › requests); the list only grows.
+  const DAY = 864e5;
+  function involvedOf(stages, by, more){
+    const out = new Set([by, ...(more || [])].filter(Boolean));
+    (stages || []).forEach(s => (s.emails || (s.approvers || []).map(a => a.email) || []).forEach(e => { if (e){ out.add(e); const d = activeDeleg(e); if (d && d.to) out.add(d.to); } }));
+    return [...out].slice(0, 60);
+  }
   function actingFor(r){
     const list = Array.isArray(r.currentApprovers) ? r.currentApprovers : (stageOf(r) ? (stageOf(r).approvers || []).map(a => a.email) : []);
     if (list.includes(me)) return me;
@@ -127,7 +142,7 @@
       await db.collection("requests").add({
         type: "letter", status: "pending", workflowId: w.id, workflowName: w.name,
         stages: JSON.parse(JSON.stringify(w.stages)), stageIndex: 0, wfIndex: workflows.indexOf(w), currentApprovers: w.stages[0].emails,
-        submittedBy: me, submitterName: myName, submittedAt: now, updatedAt: now,
+        submittedBy: me, submitterName: myName, submittedAt: now, updatedAt: now, involved: involvedOf(w.stages, me),
         title: L.title, assoc: L.assoc || "", employee: L.employee || "", letter: L,
         history: [{ at: now, by: me, name: myName, action: "submit" }],
       });
@@ -177,6 +192,8 @@
     if (!(endMs > startMs)) return UI.toast("تاريخ النهاية قبل البداية", "err");
     try {
       await db.collection("delegations").doc(me).set({ to, toName: nameOf(to), from: me, fromName: myName, startMs, endMs, at: new Date().toISOString() });
+      const mineToShare = requests.filter(r => r.status === "pending" && Array.isArray(r.involved) && r.involved.includes(me) && r.submittedBy !== me && !r.involved.includes(to));
+      for (const r of mineToShare){ try { await db.collection("requests").doc(r.id).update({ involved: firebase.firestore.FieldValue.arrayUnion(to) }); } catch (e){ console.error("share with stand-in", e && e.code); } }
       $("rqDeleg").hidden = true; UI.toast(`فوّضت ${nameOf(to)} بالاعتماد عنك`);
     } catch (err){ console.error(err); UI.toast("تعذّر حفظ التفويض", "err"); }
   });
@@ -231,7 +248,9 @@
     const txt = `حذف ${ids.length === 1 ? "الطلب" : ids.length + " طلبات"} نهائياً؟` + (approved ? " الخطابات الصادرة منها تبقى في سجل الخطابات." : "");
     if (!(await UI.confirm(txt, { ok: "حذف", danger: true }))) return;
     try {
+      const gone = ids.map(id => requests.find(r => r.id === id) || { id });
       for (let i = 0; i < ids.length; i += 400){ const b = db.batch(); ids.slice(i, i + 400).forEach(id => b.delete(db.collection("requests").doc(id))); await b.commit(); }
+      gone.forEach(r => { window.Audit && Audit.log("request.delete", "requests", r.id, [r.title, r.employee, r.submittedBy].filter(Boolean).join(" · "), { status: r.status || "" }); });
       ids.forEach(id => rqPicked.delete(id));
       if (current && ids.includes(current.id)) closeDetail();
       UI.toast(ids.length === 1 ? "حُذف الطلب" : `حُذف ${ids.length} طلبات`);
@@ -502,7 +521,7 @@
     $("pmEmpty").hidden = users.length > 0;
   }
   async function setPerm(email, patch){
-    try { await db.collection("allowed").doc(email).update(patch); UI.toast("تم حفظ التغييرات بنجاح."); }
+    try { await db.collection("allowed").doc(email).update(patch); window.Audit && Audit.log("user.perms", "allowed", email, email, patch); UI.toast("تم حفظ التغييرات بنجاح."); }
     catch (e){ console.error(e); UI.toast("تعذّر حفظ الصلاحية (تحتاج دور مدير)", "err"); }
   }
   async function saveWorkflows(list, done){
@@ -584,7 +603,12 @@
     db.collection("settings").doc("workflows").onSnapshot(x => { workflows = (x.exists && x.data().list) || []; renderAdmin(); renderDeleg(); backfill(); }, () => {});
     db.collection("settings").doc("requests").onSnapshot(x => { if (x.exists) opts = { ...opts, ...x.data() }; renderAdmin(); if (current) show(current.id, true); }, () => {});
     db.collection("delegations").onSnapshot(s => { delegs = {}; s.docs.forEach(d => { delegs[d.id] = d.data(); }); renderDeleg(); renderList(); toHome(); }, () => {});
-    db.collection("requests").onSnapshot(s => { requests = s.docs.map(x => ({ id: x.id, ...x.data() })); renderList(); toHome(); backfill(); }, e => console.error(e));
+    if (isAdmin()) db.collection("requests").onSnapshot(s => { requests = s.docs.map(x => ({ id: x.id, ...x.data() })); renderList(); toHome(); backfill(); }, e => console.error(e));
+    else {
+      const part = {}, merge = () => { const m = new Map(); Object.values(part).forEach(l => l.forEach(r => m.set(r.id, r))); requests = [...m.values()]; renderList(); toHome(); };
+      db.collection("requests").where("submittedBy", "==", me).onSnapshot(s => { part.mine = s.docs.map(x => ({ id: x.id, ...x.data() })); merge(); }, e => console.error(e));
+      db.collection("requests").where("involved", "array-contains", me).onSnapshot(s => { part.inv = s.docs.map(x => ({ id: x.id, ...x.data() })); merge(); }, e => console.error(e));
+    }
     db.collection("hrTemplates").onSnapshot(s => { templates = s.docs.map(x => ({ id: x.id, ...x.data() })).sort((a, b) => (a.order || 0) - (b.order || 0)); renderAdmin(); }, () => {});
     if (isAdmin()) db.collection("allowed").onSnapshot(s => { users = s.docs.map(x => ({ id: x.id, ...x.data() })); renderAdmin(); renderPerms(); publishDirectory(); }, () => {});
     renderAdmin(); renderList(); renderPerms();

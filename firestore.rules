@@ -201,17 +201,33 @@ service cloud.firestore {
       allow create, update: if section("governance") && ibanOk();
       allow delete: if section("governance");
     }
+    // the association's financial data (IBAN, bank, VAT number, fiscal year): governance only
+    function finIbanOk() {
+      let n = request.resource.data.get("iban", "");
+      return n == "" || n.matches("^SA[0-9]{4}[0-9A-Z]{18}$");
+    }
+    match /associations/{aid}/private/{pid} {
+      allow read, delete: if section("governance");
+      allow create, update: if section("governance") && pid == "finance" && finIbanOk();
+    }
     // إدارة الجمعيات: documents with expiry dates, and meeting minutes with their decisions
     match /assocDocs/{id} {
       allow read, delete: if section("governance");
       allow create, update: if section("governance") && request.resource.data.assocId is string && request.resource.data.assocId.size() > 0
                             && (resource == null || request.resource.data.get("createdBy", "") == resource.data.get("createdBy", ""));
     }
+    function meetingEditable() {
+      return resource == null || resource.data.get("status", "") != "approved" || isAdmin()
+        || (request.resource.data.get("status", "") == "approved"
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(["file", "decisions", "updatedAt", "updatedBy"]));
+    }
     match /meetings/{id} {
-      allow read, delete: if section("governance");
+      allow read: if section("governance");
+      allow delete: if section("governance") && (resource.data.get("status", "") != "approved" || isAdmin());
       allow create, update: if section("governance") && request.resource.data.assocId is string && request.resource.data.assocId.size() > 0
                             && request.resource.data.get("decisions", []) is list && request.resource.data.get("decisions", []).size() <= 200
-                            && (resource == null || request.resource.data.get("createdBy", "") == resource.data.get("createdBy", ""));
+                            && (resource == null || request.resource.data.get("createdBy", "") == resource.data.get("createdBy", ""))
+                            && meetingEditable();
     }
     match /letterheads/{id} {
       allow read, write: if section("governance");
@@ -315,16 +331,44 @@ service cloud.firestore {
         && n.get("letterId", null) == o.get("letterId", null) && n.get("ref", null) == o.get("ref", null)
         && n.get("sealSnap", null) == o.get("sealSnap", null);
     }
+    // the people a request concerns can read it; the list only grows
+    function inRequest(d) {
+      return d.get("submittedBy", "") == myEmail() || myEmail() in d.get("involved", []);
+    }
+    function keepsReaders() {
+      return request.resource.data.get("involved", []).hasAll(resource.data.get("involved", []))
+        && request.resource.data.get("involved", []).size() <= 60;
+    }
+    // an approver named in a pending request adds the stand-in they named (delegations/{me}), and nothing else
+    function addsMyStandIn() {
+      let o = resource.data; let n = request.resource.data;
+      let p = /databases/$(database)/documents/delegations/$(myEmail());
+      return o.status == "pending" && myEmail() in o.get("involved", [])
+        && n.diff(o).affectedKeys().hasOnly(["involved"]) && exists(p)
+        && n.involved.toSet().difference(o.get("involved", []).toSet()) == [get(p).data.to].toSet();
+    }
     match /requests/{id} {
-      allow read: if allowed();
+      allow read: if isAdmin() || (allowed() && inRequest(resource.data));
       allow create: if perm("submit") && request.resource.data.submittedBy == myEmail()
+                    && request.resource.data.involved is list && request.resource.data.involved.size() <= 60 && myEmail() in request.resource.data.involved
                     && request.resource.data.status == "pending" && request.resource.data.stageIndex == 0
                     && request.resource.data.stages == get(/databases/$(database)/documents/settings/workflows).data.list[request.resource.data.wfIndex].stages
                     && request.resource.data.currentApprovers == request.resource.data.stages[0].emails
                     && request.resource.data.get("letterId", null) == null && request.resource.data.get("ref", null) == null
                     && request.resource.data.get("sealSnap", null) == null;
-      allow update: if isAdmin() || (allowed() && samePath() && approversFollow() && (asApprover() || asSubmitter()));
+      allow update: if isAdmin() || (allowed() && keepsReaders() && ((samePath() && approversFollow() && (asApprover() || asSubmitter())) || addsMyStandIn()));
       allow delete: if isAdmin();
+    }
+
+    // سجل العمليات: anyone allowed adds their own entries with the server's time; nobody edits or removes one; admins read
+    match /audit/{id} {
+      allow read: if isAdmin();
+      allow create: if allowed() && request.resource.data.by == myEmail() && request.resource.data.at == request.time
+                    && request.resource.data.keys().hasOnly(["by", "at", "action", "col", "docId", "label", "detail"])
+                    && request.resource.data.action is string && request.resource.data.action.size() <= 40
+                    && request.resource.data.get("label", "") is string && request.resource.data.get("label", "").size() <= 200
+                    && request.resource.data.get("detail", "") is string && request.resource.data.get("detail", "").size() <= 1000;
+      allow update, delete: if false;
     }
   }
 }

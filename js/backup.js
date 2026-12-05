@@ -7,7 +7,7 @@
   const SHARED = ["allowed", "settings", "slides", "prefs", "policies", "associations", "letterheads", "versions", "vindex",
     "hrTemplates", "hrHeads", "hrMeta", "hrLetters", "requests", "delegations", "tasks", "taskFiles", "taskProjects",
     "initiatives", "forms", "uploads"];
-  const SUBS = { hrLetters: ["versions"], tasks: ["activity", "comments"], forms: ["responses"] };
+  const SUBS = { hrLetters: ["versions"], tasks: ["activity", "comments"], forms: ["responses"], associations: ["private"] };
   const PERSONAL = ["lifeGoals", "lifeHabits", "lifeNotes", "lifeReviews"];
   const plain = v => JSON.parse(JSON.stringify(v, (k, x) => x && typeof x.toDate === "function" ? x.toDate().toISOString() : x));
 
