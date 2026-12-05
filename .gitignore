@@ -2,3 +2,6 @@
 # Copy them into fonts/ locally before publishing the tool.
 fonts/
 node_modules/
+
+# Firebase emulator logs (tests/rules)
+*-debug.log
