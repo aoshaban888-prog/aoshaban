@@ -143,8 +143,11 @@
     if (col) return;
     col = db.collection("tasks");
     $("tAdd").hidden = false; $("tSignin").hidden = true;
-    db.collection("hrLetters").onSnapshot(snap => { letters = snap.docs.map(d => d.data()).filter(l => l.status !== "cancelled"); renderStats(); }, () => {});
-    db.collection("associations").onSnapshot(snap => { assocs = snap.docs.map(d => d.data()); renderStats(); }, () => {});
+    // the letters come from the letters page (js/hr.js), which asks only for what this person may read
+    const useLetters = list => { letters = (list || []).filter(l => l.status !== "cancelled"); renderStats(); };
+    window.addEventListener("app:letters", e => useLetters(e.detail));
+    if (window.HRLetters && HRLetters.lettersReady && HRLetters.lettersReady()) useLetters(HRLetters.letters());
+    db.collection("associations").onSnapshot(snap => { assocs = snap.docs.map(d => d.data()).filter(a => !a.archived); renderStats(); }, () => {});
     // tasks come from the task store (js/tasks.js), which reads only what this person may see
     window.addEventListener("app:tasks", e => { tasks = e.detail.tasks.filter(t => !t.parentId); gotTasks = true; renderTasks(); });
     if (window.Tasks && Tasks.list.length){ tasks = Tasks.list.filter(t => !t.parentId); gotTasks = true; }

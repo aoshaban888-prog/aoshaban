@@ -283,7 +283,7 @@
   }
   window.Dash = { pref, prefFor, savePref, setMode, resetMode, inMode, CARDS, KPI, MODE, DEFAULT, fullOrder, can, draw: () => draw() };
   window.addEventListener("app:requests", e => { requests = { inbox: e.detail.inbox || [], mine: e.detail.mine || [] }; draw(); });
-  ["app:tasks", "app:assocs", "app:life", "app:auth", "app:db"].forEach(ev => window.addEventListener(ev, draw));
+  ["app:tasks", "app:assocs", "app:life", "app:auth", "app:db", "app:letters"].forEach(ev => window.addEventListener(ev, draw));
   window.addEventListener("app:view", e => { if (e.detail === "home") draw(); });
   setInterval(() => { if (!document.hidden) draw(); }, 5 * 60 * 1000);
   draw();

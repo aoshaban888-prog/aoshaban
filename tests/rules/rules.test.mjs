@@ -3,7 +3,7 @@
 import { test, before, after, beforeEach } from "node:test";
 import { readFileSync } from "node:fs";
 import { initializeTestEnvironment, assertSucceeds, assertFails } from "@firebase/rules-unit-testing";
-import { doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, collection, getDocs, query, where, serverTimestamp, arrayUnion } from "firebase/firestore";
+import { doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, collection, getDocs, query, where, serverTimestamp, arrayUnion, deleteField } from "firebase/firestore";
 
 const P = "demo-nasaq";
 let env;
@@ -120,6 +120,46 @@ test("only a valid Saudi IBAN is saved in the private record, and only under «f
   await assertFails(setDoc(doc(as("gov"), "associations", "a1", "private", "other"), { iban: "" }));
   await assertSucceeds(setDoc(doc(as("gov"), "associations", "a1", "private", "finance"), { iban: "SA0380000000608010167519", vatNo: "1" }));
   await assertFails(setDoc(doc(as("out"), "associations", "a1", "private", "finance"), { iban: "" }));
+});
+
+/* ---------- financial data, step 2: the main record holds none of it ---------- */
+test("the main record of an association takes no financial values", async () => {
+  await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), "associations", "a2"), { name: "جمعية ثانية", finMoved: true, fin: { iban: true } }));
+  await assertFails(updateDoc(doc(as("gov"), "associations", "a2"), { iban: "SA0380000000608010167519" }));
+  await assertFails(updateDoc(doc(as("gov"), "associations", "a2"), { vatNo: "300000000000003" }));
+  await assertSucceeds(updateDoc(doc(as("gov"), "associations", "a2"), { city: "الرياض" }));
+  await assertFails(setDoc(doc(as("gov"), "associations", "a3"), { name: "جديدة", bank: "بنك" }));
+  await assertSucceeds(setDoc(doc(as("gov"), "associations", "a3"), { name: "جديدة" }));
+});
+test("an old main record with the values is saved only when the same write removes them", async () => {
+  await assertFails(updateDoc(doc(as("gov"), "associations", "a1"), { finMoved: true }));
+  await assertSucceeds(updateDoc(doc(as("gov"), "associations", "a1"), { finMoved: true, fin: { iban: true }, iban: deleteField() }));
+});
+
+/* ---------- archiving instead of deleting ---------- */
+test("the governance section archives and restores an association, in its own name", async () => {
+  await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), "associations", "a2"), { name: "جمعية ثانية" }));
+  await assertFails(updateDoc(doc(as("gov"), "associations", "a2"), { archived: true, archivedAt: "t", archivedBy: mail("admin") }));
+  await assertFails(updateDoc(doc(as("gov"), "associations", "a2"), { archived: "yes", archivedBy: mail("gov") }));
+  await assertSucceeds(updateDoc(doc(as("gov"), "associations", "a2"), { archived: true, archivedAt: "t", archivedBy: mail("gov") }));
+  await assertSucceeds(updateDoc(doc(as("gov"), "associations", "a2"), { notes: "ما زالت مؤرشفة" }));
+  await assertSucceeds(updateDoc(doc(as("gov"), "associations", "a2"), { archived: false, archivedAt: deleteField(), archivedBy: deleteField() }));
+  await assertFails(updateDoc(doc(as("out"), "associations", "a2"), { archived: true, archivedBy: mail("out") }));
+});
+test("only the admin removes an association, a document or minutes for good", async () => {
+  await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), "assocDocs", "d1"), { assocId: "a1", title: "الترخيص", createdBy: mail("gov") }));
+  await assertFails(deleteDoc(doc(as("gov"), "associations", "a1")));
+  await assertFails(deleteDoc(doc(as("gov"), "assocDocs", "d1")));
+  await assertFails(deleteDoc(doc(as("gov"), "meetings", "mHeld")));
+  await assertSucceeds(updateDoc(doc(as("gov"), "assocDocs", "d1"), { archived: true, archivedAt: "t", archivedBy: mail("gov") }));
+  await assertSucceeds(updateDoc(doc(as("gov"), "meetings", "mHeld"), { archived: true, archivedAt: "t", archivedBy: mail("gov") }));
+  await assertSucceeds(deleteDoc(doc(as("admin"), "assocDocs", "d1")));
+  await assertSucceeds(deleteDoc(doc(as("admin"), "meetings", "mHeld")));
+  await assertSucceeds(deleteDoc(doc(as("admin"), "associations", "a1")));
+});
+test("approved minutes are archived by the admin only", async () => {
+  await assertFails(updateDoc(doc(as("gov"), "meetings", "mApp"), { archived: true, archivedAt: "t", archivedBy: mail("gov") }));
+  await assertSucceeds(updateDoc(doc(as("admin"), "meetings", "mApp"), { archived: true, archivedAt: "t", archivedBy: mail("admin") }));
 });
 
 /* ---------- unchanged behaviour ---------- */

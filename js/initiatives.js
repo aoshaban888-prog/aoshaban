@@ -410,7 +410,7 @@
     db.collection("allowed").doc(me).get().then(a => { admin = a.exists && a.data().role === "admin"; render(); }).catch(() => {});
     unsub = [
       db.collection("initiatives").onSnapshot(s => { items = s.docs.map(x => ({ id: x.id, ...x.data() })); loaded = true; render(); }, e => { console.error(e); loaded = true; render(); }),
-      db.collection("associations").onSnapshot(s => { assocs = s.docs.map(x => x.data().name).filter(Boolean); render(); }, () => {}),
+      db.collection("associations").onSnapshot(s => { assocs = s.docs.filter(x => !x.data().archived).map(x => x.data().name).filter(Boolean); render(); }, () => {}),
       db.collection("settings").doc("initiativeTool").onSnapshot(s => { tool = { createPrompt: "", analyzePrompt: "", ...(s.exists ? s.data() : {}) }; }, () => {}),
     ];
     render();

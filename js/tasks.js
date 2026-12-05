@@ -693,10 +693,12 @@
     db.collection("taskProjects").onSnapshot(s => { projects = s.docs.map(x => ({ id: x.id, ...x.data() })).sort((a, b) => String(a.name).localeCompare(String(b.name))); render(); }, () => {});
     db.collection("settings").doc("directory").onSnapshot(s => { people = (s.exists && s.data().people) || []; render(); }, () => {});
     db.collection("policies").onSnapshot(snap => { policies = snap.docs.map(x => ({ id: x.id, title: x.data().title || "" })); }, () => {});
-    db.collection("hrLetters").onSnapshot(snap => { letters = snap.docs.map(x => ({ id: x.id, ...x.data() })); }, () => {});
+    // the letters from the letters page (js/hr.js): one listener, limited to what this person may read
+    if (window.HRLetters && HRLetters.lettersReady && HRLetters.lettersReady()) letters = HRLetters.letters();
     render();
   }
   setView(view);
+  window.addEventListener("app:letters", e => { letters = e.detail || []; });
   window.Tasks = {
     get list(){ return tasks; }, get byId(){ return byId; }, get projects(){ return projects; }, get people(){ return people; },
     get policies(){ return policies; }, get letters(){ return letters; }, get me(){ return me; }, get myName(){ return myName; }, get admin(){ return !!admin; },

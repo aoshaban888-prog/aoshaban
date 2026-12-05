@@ -192,14 +192,20 @@ service cloud.firestore {
       allow write: if section("governance");
     }
     // an IBAN saved on an association: empty, unchanged, or a Saudi IBAN (SA, 4 digits, 18 letters or digits)
-    function ibanOk() {
-      let n = request.resource.data.get("iban", "");
-      return n == "" || n.matches("^SA[0-9]{4}[0-9A-Z]{18}$") || (resource != null && resource.data.get("iban", "") == n);
+    // the main record of an association, read by everyone allowed, holds no financial values (they live in private/finance)
+    function noFinance() {
+      return !request.resource.data.keys().hasAny(["iban", "bank", "bankCode", "bankSource", "vatNo", "fiscalYear"]);
+    }
+    // archiving instead of deleting: a yes/no flag, stamped with the person who did it; removing for good is the admin's
+    function archiveOk() {
+      return request.resource.data.get("archived", false) is bool
+        && (request.resource.data.get("archived", false) == false || request.resource.data.get("archivedBy", "") == myEmail()
+            || (resource != null && resource.data.get("archived", false) == true && request.resource.data.get("archivedBy", "") == resource.data.get("archivedBy", "")));
     }
     match /associations/{id} {
       allow read: if allowed();
-      allow create, update: if section("governance") && ibanOk();
-      allow delete: if section("governance");
+      allow create, update: if section("governance") && noFinance() && archiveOk();
+      allow delete: if isAdmin();
     }
     // the association's financial data (IBAN, bank, VAT number, fiscal year): governance only
     function finIbanOk() {
@@ -212,9 +218,10 @@ service cloud.firestore {
     }
     // إدارة الجمعيات: documents with expiry dates, and meeting minutes with their decisions
     match /assocDocs/{id} {
-      allow read, delete: if section("governance");
+      allow read: if section("governance");
+      allow delete: if isAdmin();
       allow create, update: if section("governance") && request.resource.data.assocId is string && request.resource.data.assocId.size() > 0
-                            && (resource == null || request.resource.data.get("createdBy", "") == resource.data.get("createdBy", ""));
+                            && (resource == null || request.resource.data.get("createdBy", "") == resource.data.get("createdBy", "")) && archiveOk();
     }
     function meetingEditable() {
       return resource == null || resource.data.get("status", "") != "approved" || isAdmin()
@@ -223,11 +230,11 @@ service cloud.firestore {
     }
     match /meetings/{id} {
       allow read: if section("governance");
-      allow delete: if section("governance") && (resource.data.get("status", "") != "approved" || isAdmin());
+      allow delete: if isAdmin();
       allow create, update: if section("governance") && request.resource.data.assocId is string && request.resource.data.assocId.size() > 0
                             && request.resource.data.get("decisions", []) is list && request.resource.data.get("decisions", []).size() <= 200
                             && (resource == null || request.resource.data.get("createdBy", "") == resource.data.get("createdBy", ""))
-                            && meetingEditable();
+                            && meetingEditable() && archiveOk();
     }
     match /letterheads/{id} {
       allow read, write: if section("governance");

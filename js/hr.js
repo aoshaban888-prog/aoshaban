@@ -627,15 +627,16 @@ ${HELLO}
   function measure(c){
     const over = overflow(c), mm = c.offsetHeight / 297, sb = c.querySelector(".lt-signbox"), body = c.querySelector(".lt-body");
     const free = sb && body ? sb.offsetTop - (body.offsetTop + body.offsetHeight) : 0;
-    const pages = over > 1 ? Math.ceil((c.clientHeight + over) / c.clientHeight) : 1;
+    const h = c.clientHeight, pages = over > 1 && h > 0 ? Math.min(99, Math.ceil((h + over) / h)) : 1;
     return { over, pages, freeMm: free / mm, state: over > 1 ? "over" : free / mm < 10 ? "near" : "ok" };
   }
   const imgsReady = el => Promise.all([...el.querySelectorAll("img")].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })));
-  let fitT = 0, fitting = false, lastFit = null;
+  let fitT = 0, fitting = false, lastFit = null, fitPending = false;
   const scheduleFit = (ms = 200) => { clearTimeout(fitT); fitT = setTimeout(() => runFit(false), ms); };
   async function runFit(force){
     const paper = $("hrPaper"), c = paper && paper.querySelector(".lt-content.lt-v2");
     if (!c || !layout){ fitUI(null); return null; }
+    if (!c.clientHeight){ fitPending = true; return lastFit; }
     if (fitting) return lastFit; fitting = true;
     try {
       if (document.fonts && document.fonts.ready) await document.fonts.ready;
@@ -833,7 +834,7 @@ ${HELLO}
       w.style.height = (p.offsetHeight * k + 32) + "px";
     });
   }
-  new ResizeObserver(fit).observe($("hrNew"));
+  new ResizeObserver(() => { fit(); const c = $("hrPaper").querySelector(".lt-content.lt-v2"); if (fitPending && c && c.clientHeight){ fitPending = false; scheduleFit(60); } }).observe($("hrNew"));
   window.addEventListener("app:view", e => { if (e.detail === "hr/letters") setTimeout(() => { fit(); placeSeal($("hrPaper")); }, 30); });
 
   function renderFields(){
@@ -1510,13 +1511,13 @@ ${HELLO}
   }
 
   // without «view all», only this user's letters are asked for (the database rules refuse the whole log)
-  let lettersUnsub = null, lettersAll = null;
+  let lettersUnsub = null, lettersAll = null, lettersReady = false;
   function subLetters(){
     if (!db || lettersAll === !!P.viewLog) return;
     lettersAll = !!P.viewLog;
     if (lettersUnsub) lettersUnsub();
     const q = lettersAll ? db.collection("hrLetters") : db.collection("hrLetters").where("createdBy", "==", me);
-    lettersUnsub = q.onSnapshot(snap => { letters = snap.docs.map(x => ({ id: x.id, ...x.data() })); renderLog(); }, e => console.error(e));
+    lettersUnsub = q.onSnapshot(snap => { letters = snap.docs.map(x => ({ id: x.id, ...x.data() })); renderLog(); lettersReady = true; window.dispatchEvent(new CustomEvent("app:letters", { detail: letters })); }, e => console.error(e));
   }
   function applyPerms(){
     // tabs and tools the user may not use disappear
@@ -1543,6 +1544,9 @@ ${HELLO}
   /* ---------- API for js/requests.js ---------- */
   let canIssue = true, submitOn = false;
   window.HRLetters = {
+    // the letters this person may see (all of them with «view all», otherwise their own): the one listener, shared with
+    // the dashboard (js/home.js) and the tasks (js/tasks.js), which listen to "app:letters"
+    letters: () => letters.slice(), lettersReady: () => lettersReady,
     // the letterheads (الكليشات) for other official documents (js/doc-engine.js): the list, and one page's header, footer and date frame
     // drawn by the same code as the letters (never editable); L gives the frame its date, number and first line
     heads: () => heads.slice(),
@@ -2022,7 +2026,7 @@ ${HELLO}
     renderSealForm();
     db.collection("hrHeads").onSnapshot(snap => { heads = snap.docs.map(x => ({ id: x.id, ...x.data() })).sort((a, b) => a.name.localeCompare(b.name)); fillHeadSelect(); renderHeads(); window.dispatchEvent(new CustomEvent("app:heads")); }, e => console.error(e));
     db.collection("associations").onSnapshot(snap => {
-      $("hrAssocList").innerHTML = ""; snap.docs.map(x => x.data().name).filter(Boolean).forEach(n => $("hrAssocList").append(new Option(n, n)));
+      $("hrAssocList").innerHTML = ""; snap.docs.filter(x => !x.data().archived).map(x => x.data().name).filter(Boolean).forEach(n => $("hrAssocList").append(new Option(n, n)));
     }, () => {});
   }
   // before sign-in the standard letters still preview, they just can't be saved

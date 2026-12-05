@@ -53,11 +53,14 @@
   ];
   const FIELD_KEYS = GROUPS.flatMap(g => (g.fields || []).map(f => f.k));
 
-  let db = null, me = "", canWrite = false, items = [], loaded = false, unsub = null;
-  let cur = null, curId = null, dirty = false;
+  let db = null, me = "", canWrite = false, admin = false, items = [], loaded = false, unsub = null;
+  let cur = null, curId = null, dirty = false, showArch = false;
+  // an archived association stays in the database (its letters, minutes and documents still find its name) but leaves
+  // every list and picker; it comes back from «المؤرشفة», and only the admin removes it for good
+  const live = () => items.filter(a => !a.archived), pool = () => showArch ? items.filter(a => a.archived) : live();
   const byId = id => items.find(a => a.id === id) || null;
-  const byName = n => { const t = String(n || "").trim(); return t ? items.find(a => (a.name || "").trim() === t || (a.shortName || "").trim() === t) || null : null; };
-  window.Assocs = { list: () => items.slice(), byId, byName, edit: id => open(id), editing: () => !!cur, refresh: () => renderList() };
+  const byName = n => { const t = String(n || "").trim(), m = a => (a.name || "").trim() === t || (a.shortName || "").trim() === t; return t ? live().find(m) || items.find(m) || null : null; };
+  window.Assocs = { list: () => live(), byId, byName, edit: id => open(id), editing: () => !!cur, refresh: () => renderList() };
   const profileOpen = () => !!(window.Orgs && Orgs.profileId() && byId(Orgs.profileId()));
 
   /* ---------- the list ---------- */
@@ -226,13 +229,17 @@
 
   /* ---------- open, save, delete ---------- */
   const FIN = ["iban", "bank", "bankCode", "bankSource", "vatNo", "fiscalYear"];
+  let curFin = {};
+  const FV = () => firebase.firestore.FieldValue;
+  const dropFin = () => Object.fromEntries(FIN.map(k => [k, FV().delete()]));
   const finRef = id => db.collection("associations").doc(id).collection("private").doc("finance");
   async function open(id){
     const a = id ? byId(id) : null; if (id && !a) return;
     if (cur && !(await bar.guard())) return;
-    cur = a ? JSON.parse(JSON.stringify(a)) : { name: "", board: [], files: [] }; curId = a ? a.id : null; dirty = false;
-    // the financial fields from their private record (the copy in the main record is the fallback while step 2 is pending)
-    if (a && db){ try { const f = await finRef(a.id).get(); if (f.exists){ const d = f.data(); FIN.forEach(k => { if (d[k] !== undefined) cur[k] = d[k]; }); } } catch (e){ console.error("finance read", e && e.code); } }
+    cur = a ? JSON.parse(JSON.stringify(a)) : { name: "", board: [], files: [] }; curId = a ? a.id : null; dirty = false; curFin = {};
+    // the financial fields live in their private record; an association whose values were never moved keeps showing its old ones
+    if (a && db){ try { const f = await finRef(a.id).get(); if (f.exists){ const d = f.data(); FIN.forEach(k => { if (d[k] !== undefined) curFin[k] = d[k]; }); } } catch (e){ console.error("finance read", e && e.code); } }
+    FIN.forEach(k => { if (curFin[k] !== undefined) cur[k] = curFin[k]; else if (cur[k] !== undefined) curFin[k] = cur[k]; });
     openG = new Set(["basic"]); $("asState").textContent = ""; bar.clean(a && a.updatedAt);
     renderList(); renderForm(); window.scrollTo(0, 0);
     if (!a) setTimeout(() => { const n = $("asForm").querySelector('[data-p="name"]'); if (n) n.focus(); }, 50);
@@ -253,8 +260,7 @@
       cur.iban = r.iban; if (r.bank){ cur.bank = r.bank.ar; cur.bankCode = r.code; cur.bankSource = "auto"; } else if (!r.iban && cur.bankSource === "auto"){ cur.bank = ""; cur.bankCode = ""; cur.bankSource = ""; }
     }
     const data = { updatedAt: new Date().toISOString(), updatedBy: me };
-    FIELD_KEYS.forEach(k => { data[k] = clean(cur[k] ?? ""); });
-    data.bankCode = cur.bankCode || ""; data.bankSource = cur.bankSource || "";
+    FIELD_KEYS.filter(k => !FIN.includes(k)).forEach(k => { data[k] = clean(cur[k] ?? ""); });
     // every table of the form (board members, achievements): trimmed rows, empty ones dropped
     GROUPS.filter(g => g.table).forEach(g => { data[g.table.k] = (cur[g.table.k] || []).map(r => Object.fromEntries(Object.entries(r || {}).map(([k, v]) => [k, clean(v)]))).filter(r => Object.entries(r).some(([k, v]) => k !== "id" && v)); });
     // board members keep a lasting id (meeting attendance links to it); when a new term starts, the outgoing board is kept with its dates
@@ -269,15 +275,14 @@
     const fin = Object.fromEntries(FIN.map(k => [k, clean(cur[k] ?? "")]));
     data.fin = { iban: !!fin.iban, bank: !!fin.bank, vatNo: !!fin.vatNo, fiscalYear: !!fin.fiscalYear }; data.finMoved = true;
     try {
-      if (curId) await db.collection("associations").doc(curId).set(data, { merge: true });
-      else { data.createdAt = data.updatedAt; data.createdBy = me; const id = "a" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); await db.collection("associations").doc(id).set(data); curId = id; }
-      await finRef(curId).set({ ...fin, updatedAt: data.updatedAt, updatedBy: me });
-      cur = { ...cur, ...data }; dirty = false; renderForm(); UI.toast("حُفظت بيانات الجمعية");
+      if (curId){ await finRef(curId).set({ ...fin, updatedAt: data.updatedAt, updatedBy: me }); await db.collection("associations").doc(curId).set({ ...data, ...dropFin() }, { merge: true }); }
+      else { data.createdAt = data.updatedAt; data.createdBy = me; const id = "a" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); await db.collection("associations").doc(id).set(data); curId = id; await finRef(curId).set({ ...fin, updatedAt: data.updatedAt, updatedBy: me }); }
+      curFin = { ...fin }; cur = { ...cur, ...data, ...fin }; dirty = false; renderForm(); UI.toast("حُفظت بيانات الجمعية");
       return true;
     } catch (e){ console.error("association save failed", e && e.code); UI.toast("تعذّر الحفظ. بياناتك باقية في النموذج", "err"); return false; }
   }
-  /* deleting an association: from «المزيد» next to its name, after its name is typed. The current structure has no
-     archive for associations, so this is a permanent delete (the letters and documents issued before stay). */
+  /* removing an association for good: the admin only, for an archived association, after its name is typed (the letters
+     and documents issued before stay). Everyone else archives it (archiveAssoc below). */
   function confirmDelete(a){
     return new Promise(res => {
       const back = document.createElement("div"); back.className = "ui-scrim";
@@ -298,9 +303,20 @@
       document.body.append(back, box); inp.focus();
     });
   }
-  async function remove(){ const a = byId(curId); if (a) return deleteAssoc(a); }
-  async function deleteAssoc(a){
+  async function remove(){ const a = byId(curId); if (a) return archiveAssoc(a, true); }
+  async function archiveAssoc(a, on){
     if (!a || !canWrite) return;
+    if (on && !(await UI.confirm(`أرشفة «${a.name}»؟ تختفي من القوائم واختيار الجمعيات، وتبقى بياناتها ووثائقها ومحاضرها محفوظة، ويمكن استعادتها من «المؤرشفة».`, { ok: "أرشفة" }))) return;
+    try {
+      const FV = firebase.firestore.FieldValue;
+      await db.collection("associations").doc(a.id).set(on ? { archived: true, archivedAt: new Date().toISOString(), archivedBy: me } : { archived: false, archivedAt: FV.delete(), archivedBy: FV.delete() }, { merge: true });
+      window.Audit && Audit.log(on ? "assoc.archive" : "assoc.restore", "associations", a.id, a.name || "");
+      if (on && curId === a.id){ cur = null; curId = null; dirty = false; bar.clean(); if (window.Orgs && Orgs.profileId() === a.id && Orgs.closeProfile) Orgs.closeProfile(); }
+      renderList(); UI.toast(on ? "أُرشفت الجمعية" : "استُعيدت الجمعية");
+    } catch (e){ console.error("association archive failed", e && e.code); UI.toast(on ? "تعذّرت الأرشفة" : "تعذّرت الاستعادة", "err"); }
+  }
+  async function deleteAssoc(a){
+    if (!a || !admin || !a.archived) return;
     if (!(await confirmDelete(a))) return;
     try {
       for (let i = 0; i < (a.lhChunks || 0); i++) await db.collection("letterheads").doc(`${a.id}_${i}`).delete().catch(() => {});
@@ -319,7 +335,7 @@
     onSave: save,
     onCancel: () => close(),
     // leaving without saving: the form goes back to what is saved (a new, unsaved association is dropped)
-    onDiscard: () => { dirty = false; const a = curId && byId(curId); if (a) cur = JSON.parse(JSON.stringify(a)); else { cur = null; curId = null; } renderList(); if (cur) renderForm(); },
+    onDiscard: () => { dirty = false; const a = curId && byId(curId); if (a) cur = { ...JSON.parse(JSON.stringify(a)), ...curFin }; else { cur = null; curId = null; } renderList(); if (cur) renderForm(); },
   });
   const moreMenu = (v) => { $("asMoreMenu").hidden = !v; $("asMore").setAttribute("aria-expanded", String(v)); };
   $("asMore").addEventListener("click", e => { e.stopPropagation(); moreMenu($("asMoreMenu").hidden); });
@@ -357,7 +373,8 @@
      the missing items listed by section so they can be opened directly */
   function completion(a){
     const missing = [];
-    GROUPS.forEach(g => (g.fields || []).forEach(f => { if (!String(a[f.k] ?? "").trim()) missing.push({ g: g.key, gt: g.title, k: f.k, label: f.label }); }));
+    const has = k => FIN.includes(k) && a.fin && typeof a.fin[k] === "boolean" ? a.fin[k] : !!String(a[k] ?? "").trim();
+    GROUPS.forEach(g => (g.fields || []).forEach(f => { if (!has(f.k)) missing.push({ g: g.key, gt: g.title, k: f.k, label: f.label }); }));
     if (!(a.board || []).length) missing.push({ g: "governance", gt: "الحوكمة والقيادة", k: "board", label: "أعضاء مجلس الإدارة" });
     if (!(a.logo && a.logo.url)) missing.push({ g: "files", gt: "الشعار والكليشة والمرفقات", k: "logo", label: "شعار الجمعية" });
     if (!(a.letterheadFile || a.lhChunks)) missing.push({ g: "files", gt: "الشعار والكليشة والمرفقات", k: "letterhead", label: "كليشة الجمعية" });
@@ -373,7 +390,7 @@
   function filtered(){
     const q = norm(($("asQ").value || "").trim()), reg = $("asFRegion").value, city = $("asFCity").value, cat = $("asFCat").value, fld = $("asFField").value, fp = $("asFPct").value;
     const p = vpref(), s = p.sort || { k: "name", dir: 1 }, col = COL[s.k], val = col && col[2] ? col[2] : (a => a.name || "");
-    return items.filter(a => (!reg || a.region === reg) && (!city || a.city === city) && (!cat || a.category === cat) && (!fld || a.field === fld)
+    return pool().filter(a => (!reg || a.region === reg) && (!city || a.city === city) && (!cat || a.category === cat) && (!fld || a.field === fld)
       && (!fp || (() => { const x = completion(a).pct; return fp === "lt50" ? x < 50 : fp === "50" ? x >= 50 && x < 80 : fp === "80" ? x >= 80 : x === 100; })())
       && (!q || [a.name, a.shortName, a.license, a.unifiedNo, a.chairman, a.ceo, a.city, a.field].some(x => norm(x).includes(q))))
       .sort((a, b) => { const x = val(a), y = val(b); const r = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "ar", { numeric: true }); return (r || String(a.name || "").localeCompare(String(b.name || ""), "ar")) * (s.dir || 1); });
@@ -434,12 +451,15 @@
     fillFilters();
     const p = vpref(), list = filtered(), per = p.per || 25, pages = Math.max(1, Math.ceil(list.length / per)); if (page > pages) page = pages;
     const start = (page - 1) * per, slice = list.slice(start, start + per);
-    $("asCount").textContent = `${list.length} من ${items.length}`;
+    $("asCount").textContent = `${list.length} من ${pool().length}`;
+    const nArc = items.length - live().length; if (!nArc && showArch) showArch = false;
+    $("asArch").hidden = !nArc; $("asArch").textContent = showArch ? "العودة إلى الجمعيات" : `المؤرشفة (${nArc})`; $("asArch").setAttribute("aria-pressed", String(showArch));
+    $("asArchNote").hidden = !showArch;
     $("asViews").querySelectorAll("[data-view]").forEach(b => b.setAttribute("aria-checked", String(b.dataset.view === p.view)));
     $("asColsBtn").hidden = p.view !== "table";
     $("asSort").value = `${p.sort.k}:${p.sort.dir}`; if (!$("asSort").value) $("asSort").value = "name:1";
     $("asEmpty").hidden = !loaded || list.length > 0;
-    $("asEmpty").textContent = items.length ? "لا توجد جمعيات تطابق البحث" : "لم تُضف أي جمعية بعد." + (canWrite ? " ابدأ بزر «جمعية جديدة»." : "");
+    $("asEmpty").textContent = showArch ? "لا توجد جمعيات مؤرشفة تطابق البحث" : live().length ? "لا توجد جمعيات تطابق البحث" : "لم تُضف أي جمعية بعد." + (canWrite ? " ابدأ بزر «جمعية جديدة»." : "");
     box.className = "as-views-box v-" + p.view;
     box.innerHTML = list.length ? ({ grid: viewGrid, list: viewList, compact: viewCompact, table: l => viewTable(l, start) }[p.view] || viewTable)(slice, start) + pager(list.length) : "";
   }
@@ -456,7 +476,7 @@
     closeMenu();
     const hr = !!window.HRLetters && Dash_can("#/hr/letters");
     const acts = [["profile", "عرض ملف الجمعية"], ...(canWrite ? [["edit", "تعديل بيانات الجمعية"]] : []), ...(window.Orgs ? [["docs", "الوثائق المرتبطة"]] : []),
-      ...(hr ? [["letters", "الخطابات المرتبطة"], ["newLetter", "إنشاء خطاب جديد للجمعية"]] : []), ["copy", "نسخ البيانات الأساسية"], ...(canWrite ? [["del", "حذف الجمعية"]] : [])];
+      ...(hr ? [["letters", "الخطابات المرتبطة"], ["newLetter", "إنشاء خطاب جديد للجمعية"]] : []), ["copy", "نسخ البيانات الأساسية"], ...(a.archived ? [...(canWrite ? [["restore", "استعادة من الأرشيف"]] : []), ...(admin ? [["del", "حذف نهائي"]] : [])] : canWrite ? [["archive", "أرشفة الجمعية"]] : [])];
     menuEl = document.createElement("div"); menuEl.className = "as-amenu"; menuEl.setAttribute("role", "menu");
     menuEl.innerHTML = acts.map(([k, l]) => `<button type="button" role="menuitem" data-act="${k}"${k === "del" ? ' class="danger-text"' : ""}>${esc(l)}</button>`).join("");
     document.body.append(menuEl);
@@ -470,6 +490,8 @@
       else if (k === "letters") HRLetters.logFor(a.name || "");
       else if (k === "newLetter") HRLetters.newFor(a.name || "");
       else if (k === "copy") copyBasic(a);
+      else if (k === "archive") archiveAssoc(a, true);
+      else if (k === "restore") archiveAssoc(a, false);
       else if (k === "del") deleteAssoc(a);
     });
     menuEl.querySelector("button").focus();
@@ -508,6 +530,7 @@
   ["asFRegion", "asFCity", "asFCat", "asFField", "asFPct"].forEach(id => $(id).addEventListener("change", () => { page = 1; renderList(); }));
   $("asSort").addEventListener("change", e => { const [k, d] = e.target.value.split(":"); vsave({ sort: { k, dir: +d } }); renderList(); });
   $("asViews").addEventListener("click", e => { const b = e.target.closest("[data-view]"); if (!b) return; vsave({ view: b.dataset.view }); renderList(); });
+  $("asArch").addEventListener("click", () => { showArch = !showArch; page = 1; closeMenu(); renderList(); });
   $("asReset").addEventListener("click", () => { if (window.UserPrefs) UserPrefs.set("assocView", VDEF()); page = 1; renderList(); UI.toast("استُعيد العرض الافتراضي"); });
   $("asList").addEventListener("click", e => {
     const more = e.target.closest("[data-more]"); if (more){ e.stopPropagation(); const a = byId(more.dataset.more); if (a) actionMenu(more, a); return; }
@@ -572,31 +595,36 @@
 
   function connect({ db: d, user }){
     if (unsub){ unsub(); unsub = null; }
-    db = d; me = user ? user.email : ""; items = []; loaded = false; canWrite = false;
+    db = d; me = user ? user.email : ""; items = []; loaded = false; canWrite = false; admin = false;
     if (!db){ cur = null; renderList(); return; }
     db.collection("allowed").doc(me).get().then(a => {
-      const p = a.exists ? a.data() : {}; canWrite = p.role === "admin" || !p.sections || p.sections.includes("governance"); copyFinance();
+      const p = a.exists ? a.data() : {}; admin = p.role === "admin"; canWrite = admin || !p.sections || p.sections.includes("governance"); copyFinance();
       renderList(); if (cur) renderForm();
     }).catch(() => {});
     unsub = db.collection("associations").onSnapshot(s => {
       items = s.docs.map(x => ({ id: x.id, ...x.data() })); loaded = true; renderList(); copyFinance();
-      window.dispatchEvent(new CustomEvent("app:assocs", { detail: items }));
+      window.dispatchEvent(new CustomEvent("app:assocs", { detail: live() }));
     }, e => { console.error(e); loaded = true; renderList(); });
     renderList();
   }
   let copying = false;
+  /* moving the financial data (step 2): an association whose main record still holds any of the values gets them in its
+     private record first (a value already there is kept: it is the newer one), and the main record loses them in one write */
   async function copyFinance(){
-    if (copying || !db || !canWrite) return; const todo = items.filter(a => !a.finMoved); if (!todo.length) return; copying = true;
+    if (copying || !db || !canWrite) return; const todo = items.filter(a => !a.finMoved || FIN.some(k => a[k] !== undefined && a[k] !== null)); if (!todo.length) return; copying = true;
     let n = 0;
     try {
       for (const a of todo){
-        const fin = Object.fromEntries(FIN.map(k => [k, typeof a[k] === "string" ? a[k].trim() : (a[k] ?? "")]));
-        await finRef(a.id).set({ ...fin, updatedAt: new Date().toISOString(), updatedBy: me, copiedFromMain: true }, { merge: true });
-        await db.collection("associations").doc(a.id).set({ finMoved: true, fin: { iban: !!fin.iban, bank: !!fin.bank, vatNo: !!fin.vatNo, fiscalYear: !!fin.fiscalYear } }, { merge: true });
+        const main = Object.fromEntries(FIN.map(k => [k, typeof a[k] === "string" ? a[k].trim() : (a[k] ?? "")]));
+        const p = await finRef(a.id).get(), old = p.exists ? p.data() : {};
+        const fin = Object.fromEntries(FIN.map(k => [k, String(old[k] ?? "").trim() ? old[k] : main[k]]));
+        if (!p.exists || FIN.some(k => fin[k] !== (old[k] ?? ""))) await finRef(a.id).set({ ...fin, updatedAt: new Date().toISOString(), updatedBy: me, copiedFromMain: true }, { merge: true });
+        const chk = await finRef(a.id).get(); if (!chk.exists || FIN.some(k => String(main[k] ?? "").trim() && !String(chk.data()[k] ?? "").trim())) continue;
+        await db.collection("associations").doc(a.id).set({ finMoved: true, fin: { iban: !!fin.iban, bank: !!fin.bank, vatNo: !!fin.vatNo, fiscalYear: !!fin.fiscalYear }, ...dropFin() }, { merge: true });
         n++;
       }
-      if (n) window.Audit && Audit.log("assoc.finance", "associations", "", "نسخ البيانات المالية إلى السجل الخاص (المرحلة الأولى)", { count: n });
-    } catch (e){ console.error("finance copy", e && e.code); }
+      if (n) window.Audit && Audit.log("assoc.finance", "associations", "", "حذف النسخة المؤقتة من البيانات المالية من السجل الرئيسي (المرحلة الثانية)", { count: n });
+    } catch (e){ console.error("finance move", e && e.code); }
     finally { copying = false; }
   }
   window.addEventListener("app:db", e => connect(e.detail));

@@ -363,6 +363,30 @@
     [
       "^حضور (\\d+(?:\\.\\d+)?)% \\((\\d+)/(\\d+)\\)$",
       "Attendance {1}% ({2}/{3})"
+    ],
+    [
+      "^المؤرشفة \\((\\d+)\\)$",
+      "Archived ({1})"
+    ],
+    [
+      "^المؤرشفة (\\d+)$",
+      "Archived {1}"
+    ],
+    [
+      "^أرشفة «(.+)»؟ تختفي من القوائم واختيار الجمعيات، وتبقى بياناتها ووثائقها ومحاضرها محفوظة، ويمكن استعادتها من «المؤرشفة»\\.$",
+      "Archive «{1}»? It leaves the lists and association pickers; its data, documents and minutes are kept, and it can be restored from «Archived»."
+    ],
+    [
+      "^أرشفة «(.+)» من وثائق (.+)؟ تختفي من القوائم والاستحقاقات، ويمكن استعادتها من تبويب «المؤرشفة» في ملف الجمعية\\.$",
+      "Archive «{1}» from the documents of {2}? It leaves lists and deadlines, and can be restored from the «Archived» tab of the association."
+    ],
+    [
+      "^حذف «(.+)» نهائياً؟ لا يمكن التراجع عن هذا الحذف\\.$",
+      "Delete «{1}» permanently? This can't be undone."
+    ],
+    [
+      "^لم تُستعد بيانات (\\d+) عنصر لجمعيات غير موجودة الآن",
+      "Data of {1} items for associations that no longer exist was not restored"
     ]
   ],
   "strings": {
@@ -1314,6 +1338,45 @@
     "تعذّر تحميل السجل.": "Could not load the log.",
     "سجّل الدخول لعرض السجل": "Sign in to view the log",
     "المحضر معتمد: لا يعدّله ولا يحذفه إلا مدير النظام. يمكنك إرفاق المحضر الموقّع ومتابعة تنفيذ القرارات.": "These minutes are approved: only the system administrator can change or delete them. You can attach the signed copy and follow up the decisions.",
-    "المحضر معتمد؛ لا يُعدَّل إلا المرفق ومتابعة القرارات": "The minutes are approved; only the attachment and the decisions follow-up can change"
+    "المحضر معتمد؛ لا يُعدَّل إلا المرفق ومتابعة القرارات": "The minutes are approved; only the attachment and the decisions follow-up can change",
+    "أرشفة": "Archive",
+    "أرشفة الجمعية": "Archive association",
+    "أرشفة المحضر": "Archive minutes",
+    "استعادة من الأرشيف": "Restore from archive",
+    "حذف نهائي": "Delete permanently",
+    "حُذف نهائياً": "Deleted permanently",
+    "المؤرشفة": "Archived",
+    "العودة إلى الجمعيات": "Back to associations",
+    "أُرشفت الجمعية": "Association archived",
+    "استُعيدت الجمعية": "Association restored",
+    "أُرشفت الوثيقة": "Document archived",
+    "أُرشف الاجتماع": "Meeting archived",
+    "استُعيد من الأرشيف": "Restored from the archive",
+    "تعذّرت الأرشفة": "Couldn't archive",
+    "تعذّرت الاستعادة": "Couldn't restore",
+    "العنصر": "Item",
+    "أُرشف في": "Archived on",
+    "وثيقة": "Document",
+    "لا توجد عناصر مؤرشفة لهذه الجمعية.": "This association has no archived items.",
+    "لا توجد جمعيات مؤرشفة تطابق البحث": "No archived associations match the search",
+    "الجمعيات المؤرشفة: لا تظهر في القوائم ولا في اختيار الجمعيات، وتبقى بياناتها محفوظة. استعِدها من «الإجراءات» بجانب اسمها.": "Archived associations: they are left out of lists and association pickers, and their data is kept. Restore one from «Actions» next to its name.",
+    "العناصر المؤرشفة لا تظهر في القوائم ولا في الاستحقاقات، وتبقى محفوظة حتى تُستعاد.": "Archived items are left out of lists and deadlines, and are kept until restored.",
+    "الحذف النهائي متاح للمدير فقط.": "Only the administrator can delete permanently.",
+    "أرشفة الاجتماع ومحضره؟ يختفي من القوائم، ويمكن استعادته من تبويب «المؤرشفة» في ملف الجمعية. المهام التي أُنشئت من قراراته تبقى.": "Archive the meeting and its minutes? It leaves the lists and can be restored from the «Archived» tab of the association. Tasks created from its decisions stay.",
+    "أرشفة جمعية": "Association archived",
+    "استعادة جمعية من الأرشيف": "Association restored",
+    "أرشفة اجتماع": "Meeting archived",
+    "استعادة اجتماع من الأرشيف": "Meeting restored",
+    "أرشفة وثيقة جمعية": "Association document archived",
+    "استعادة وثيقة من الأرشيف": "Document restored",
+    "حذف جمعية نهائياً": "Association deleted permanently",
+    "حذف اجتماع نهائياً": "Meeting deleted permanently",
+    "حذف وثيقة جمعية نهائياً": "Association document deleted permanently",
+    "بدون جمعية محفوظة (اسم لهذا المستند فقط)": "No saved association (name for this document only)",
+    "حفظ الكليشة والإعدادات": "Save letterhead and settings",
+    "يُعدَّل اسم الجمعية من «إدارة الجمعيات»": "The association's name is edited in «Associations»",
+    "تُضاف الجمعيات وتُعدَّل بياناتها من إدارة الجمعيات. هنا تُحفظ لها الكليشة وإعدادات المستند والاعتمادات فقط.": "Associations are added and edited in Associations. Here only their letterhead, document settings and approvals are saved.",
+    "تُضاف الجمعيات من «إدارة الجمعيات». اختر جمعية محفوظة لتحفظ عليها الكليشة والإعدادات.": "Associations are added in «Associations». Pick a saved association to save the letterhead and settings on it.",
+    "حذف النسخة المؤقتة من البيانات المالية من السجل الرئيسي (المرحلة الثانية)": "Removed the temporary copy of financial data from the main record (step 2)"
   }
 }

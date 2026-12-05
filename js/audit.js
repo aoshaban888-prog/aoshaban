@@ -8,9 +8,9 @@
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const T = s => (window.I18n && I18n.t ? I18n.t(s) : s);
   const LABEL = {
-    "assoc.delete": "حذف جمعية", "assoc.finance": "نقل البيانات المالية للجمعيات",
-    "meeting.delete": "حذف اجتماع", "meeting.approve": "اعتماد محضر", "meeting.unapprove": "إلغاء اعتماد محضر",
-    "doc.delete": "حذف وثيقة جمعية",
+    "assoc.delete": "حذف جمعية نهائياً", "assoc.archive": "أرشفة جمعية", "assoc.restore": "استعادة جمعية من الأرشيف", "assoc.finance": "نقل البيانات المالية للجمعيات",
+    "meeting.delete": "حذف اجتماع نهائياً", "meeting.archive": "أرشفة اجتماع", "meeting.restore": "استعادة اجتماع من الأرشيف", "meeting.approve": "اعتماد محضر", "meeting.unapprove": "إلغاء اعتماد محضر",
+    "doc.delete": "حذف وثيقة جمعية نهائياً", "doc.archive": "أرشفة وثيقة جمعية", "doc.restore": "استعادة وثيقة من الأرشيف",
     "letter.delete": "حذف خطاب من السجل", "letter.cancel": "إلغاء خطاب صادر",
     "request.delete": "حذف طلب",
     "user.add": "إضافة مستخدم", "user.remove": "إزالة مستخدم", "user.role": "تغيير دور مستخدم", "user.perms": "تغيير صلاحيات مستخدم",

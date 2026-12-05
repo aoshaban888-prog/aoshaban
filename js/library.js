@@ -3071,15 +3071,23 @@ function b64FromBuf(buf){ const u = new Uint8Array(buf); let s = ""; for (let i 
 function bufFromB64(b){ const s = atob(b); const u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u.buffer; }
 const LH_CHUNK = 190000;
 
+/* one place edits an association (إدارة الجمعيات): here a saved association is picked, and only what belongs to the
+   library is saved on it (its letterhead, the document settings and the approvals); its name is not changed here, and
+   associations are neither added nor removed from this page (while signed in) */
+const libDb = () => state.mode === "db";
 function renderAssocSel(){
   const sel = $("assocSel"); const cur = state.assocId || "";
   sel.innerHTML = "";
-  sel.append(new Option("جمعية جديدة (غير محفوظة)", ""));
-  [...state.assocs].sort((a, b) => (a.name || "").localeCompare(b.name || "", "ar")).forEach(a => sel.append(new Option(a.name || "بدون اسم", a.id)));
-  sel.value = state.assocs.some(a => a.id === cur) ? cur : "";
-  $("assocDel").hidden = !sel.value || !state.canWrite;
-  $("assocSave").textContent = sel.value ? "حفظ التغييرات" : "حفظ الجمعية";
+  sel.append(new Option(libDb() ? "بدون جمعية محفوظة (اسم لهذا المستند فقط)" : "جمعية جديدة (غير محفوظة)", ""));
+  [...state.assocs].filter(a => !a.archived).sort((a, b) => (a.name || "").localeCompare(b.name || "", "ar")).forEach(a => sel.append(new Option(a.name || "بدون اسم", a.id)));
+  sel.value = state.assocs.some(a => a.id === cur && !a.archived) ? cur : "";
+  $("assocDel").hidden = libDb() || !sel.value || !state.canWrite;
+  $("assocSave").textContent = sel.value ? (libDb() ? "حفظ الكليشة والإعدادات" : "حفظ التغييرات") : "حفظ الجمعية";
+  $("assocSave").hidden = libDb() && !sel.value;
   $("assocSave").disabled = !state.canWrite;
+  const nm = $("assoc"), lock = libDb() && !!sel.value;
+  nm.readOnly = lock; nm.title = lock ? "يُعدَّل اسم الجمعية من «إدارة الجمعيات»" : "";
+  $("assocHint").hidden = !libDb();
 }
 function assocNote(t, kind){ const n = $("assocNote"); n.textContent = t || ""; n.className = "note field full" + (kind === "err" ? " err-text" : ""); }
 function settingsSnapshot(){
@@ -3088,7 +3096,9 @@ function settingsSnapshot(){
            stmt: $("stmtOn").checked, verTable: $("verTable").checked };
 }
 async function saveAssoc(){
-  const name = $("assoc").value.trim();
+  if (libDb() && !state.assocId){ assocNote("تُضاف الجمعيات من «إدارة الجمعيات». اختر جمعية محفوظة لتحفظ عليها الكليشة والإعدادات.", "err"); return; }
+  const prev0 = state.assocId && state.assocs.find(a => a.id === state.assocId);
+  const name = libDb() && prev0 ? (prev0.name || "") : $("assoc").value.trim();
   if (!name){ assocNote("اكتب اسم الجمعية أولاً.", "err"); $("assoc").focus(); return; }
   const id = state.assocId || ("a" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
   const prev = state.assocs.find(a => a.id === id) || {};
@@ -3105,8 +3115,9 @@ async function saveAssoc(){
       for (let i = 0; i < lhChunks; i++) await store.del("letterheads", `${id}_${i}`).catch(() => {});
       lhChunks = 0; lhName = "";
     }
-    const body = { name, lhName, lhChunks, lhMargins: state.lhMargins || null, settings: settingsSnapshot(), approvals: state.approvals, updatedAt: new Date().toISOString() };
-    if (state.mode === "db") await store.col("associations").doc(id).set(body, { merge: true }); else await store.set("associations", id, body);
+    const body = { lhName, lhChunks, lhMargins: state.lhMargins || null, settings: settingsSnapshot(), approvals: state.approvals, updatedAt: new Date().toISOString() };
+    if (state.mode === "db") await store.col("associations").doc(id).update(body); else await store.set("associations", id, { name, ...body });
+    if (state.mode === "db") body.name = name;
     state.assocId = id;
     try { localStorage.setItem("assoc-policies-assoc", id); localStorage.removeItem(AP_DRAFT); } catch {}
     if (state.mode !== "db"){ const i = state.assocs.findIndex(a => a.id === id); const row = { id, ...body }; if (i >= 0) state.assocs[i] = row; else state.assocs.push(row); }
@@ -3174,7 +3185,7 @@ let delAssocArmed = null;
 $("assocSel").addEventListener("change", () => loadAssoc($("assocSel").value));
 $("assocSave").addEventListener("click", saveAssoc);
 $("assocDel").addEventListener("click", async () => {
-  const b = $("assocDel"); const id = state.assocId; if (!id) return;
+  const b = $("assocDel"); const id = state.assocId; if (!id || libDb()) return;
   if (delAssocArmed !== id){ delAssocArmed = id; b.textContent = "تأكيد الحذف"; b.classList.add("armed"); setTimeout(() => { delAssocArmed = null; b.textContent = "حذف"; b.classList.remove("armed"); }, 4000); return; }
   delAssocArmed = null; b.textContent = "حذف"; b.classList.remove("armed");
   const a = state.assocs.find(x => x.id === id);
@@ -3292,7 +3303,7 @@ $("bkGo").addEventListener("click", async () => {
   const bk = bkPending; bkPending = null; $("bkAsk").hidden = true; if (!bk) return;
   const cols = bk.collections; const n = (cols.policies || []).length, a = (cols.associations || []).length;
   const b = $("bkIn"); busy(b, true, "جارٍ الاستعادة…");
-  let done = 0, failed = 0; const total = BK_COLS.reduce((t, c) => t + ((cols[c] || []).length), 0);
+  let done = 0, failed = 0, skipped = 0; const total = BK_COLS.reduce((t, c) => t + ((cols[c] || []).length), 0);
   try {
     for (const c of BK_COLS){
       for (const d of cols[c] || []){
@@ -3301,7 +3312,12 @@ $("bkGo").addEventListener("click", async () => {
           if (c === "policies"){
             if (state.mode === "db") await state.col.doc(d.id).set(d.data);
             else { const i = state.policies.findIndex(x => x.id === d.id); const v = { id: d.id, ...d.data }; if (i >= 0) state.policies[i] = v; else state.policies.push(v); lsWrite(LS_KEY, state.policies); }
-          } else await store.set(c, d.id, d.data);
+          } else if (libDb() && c === "associations"){
+            if (!state.assocs.some(x => x.id === d.id)){ skipped++; continue; }
+            const keep = {}; ["lhName", "lhChunks", "lhMargins", "settings", "approvals"].forEach(k => { if (d.data[k] !== undefined) keep[k] = d.data[k]; });
+            await store.col("associations").doc(d.id).set({ ...keep, updatedAt: new Date().toISOString() }, { merge: true });
+          } else if (libDb() && c === "letterheads" && d.data.assoc && !state.assocs.some(x => x.id === d.data.assoc)){ skipped++; continue; }
+          else await store.set(c, d.id, d.data);
           done++;
         } catch (e){ console.error(e); failed++; }
         if (done % 5 === 0) setMsg(`جارٍ الاستعادة… ${done} من ${total}`, "");
@@ -3310,6 +3326,7 @@ $("bkGo").addEventListener("click", async () => {
     if (state.mode !== "db"){ renderList(); state.assocs = Object.entries(lsRead(STORE_LS("associations"), {})).map(([id, v]) => ({ id, ...v })); renderAssocSel(); }
     loadMyColors && loadMyColors();
     setMsg(failed ? `اكتملت الاستعادة: ${done} عنصر، وتعذّر ${failed}.` : `اكتملت الاستعادة: ${n} سياسة و${a} جمعية مع كليشاتها وسجل الإصدارات.`, failed ? "err" : "ok");
+    if (skipped) setMsg($("msg").textContent + ` لم تُستعد بيانات ${skipped} عنصر لجمعيات غير موجودة الآن (تُضاف الجمعيات من «إدارة الجمعيات»).`, failed ? "err" : "ok");
   } finally { busy(b, false); }
 });
 function busy(btn, on, label){

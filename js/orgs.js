@@ -32,6 +32,36 @@
   const STAGES = { none: ["غير معتمدة", "var(--muted)"], draft: ["مسودة", "var(--info)"], review: ["قيد المراجعة", "var(--warn)"], approved: ["معتمدة", "var(--ok)"], due: ["تقترب المراجعة", "#ca8a04"], late: ["فات موعد المراجعة", "var(--danger)"], cancelled: ["ملغاة", "var(--muted)"] };
 
   let db = null, me = "", can = false, admin = false, docs = [], meets = [], unsubs = [];
+  // archiving instead of deleting: archived documents and minutes stay in the database, out of every list and deadline,
+  // and come back from the «المؤرشفة» tab of the association; only the admin removes them for good
+  let allDocs = [], allMeets = [];
+  const stamp = on => on ? { archived: true, archivedAt: new Date().toISOString(), archivedBy: me }
+    : { archived: false, archivedAt: firebase.firestore.FieldValue.delete(), archivedBy: firebase.firestore.FieldValue.delete() };
+  const meetLabel = md => `${md.type || "اجتماع"}${md.number ? " " + md.number : ""} · ${assocName(md.assocId)}`;
+  async function archiveItem(kind, id, on){
+    const col = kind === "doc" ? "assocDocs" : "meetings", x = (kind === "doc" ? allDocs : allMeets).find(y => y.id === id); if (!x) return false;
+    const label = kind === "doc" ? [x.title || x.kind || "", assocName(x.assocId)].filter(Boolean).join(" · ") : meetLabel(x);
+    try { await db.collection(col).doc(id).set(stamp(on), { merge: true });
+      window.Audit && Audit.log((kind === "doc" ? "doc." : "meeting.") + (on ? "archive" : "restore"), col, id, label);
+      UI.toast(on ? (kind === "doc" ? "أُرشفت الوثيقة" : "أُرشف الاجتماع") : "استُعيد من الأرشيف"); return true;
+    } catch { UI.toast(on ? "تعذّرت الأرشفة" : "تعذّرت الاستعادة", "err"); return false; }
+  }
+  async function purgeItem(kind, id){
+    if (!admin) return; const col = kind === "doc" ? "assocDocs" : "meetings", x = (kind === "doc" ? allDocs : allMeets).find(y => y.id === id); if (!x) return;
+    const label = kind === "doc" ? [x.title || x.kind || "", assocName(x.assocId)].filter(Boolean).join(" · ") : meetLabel(x);
+    if (!(await UI.confirm(`حذف «${label}» نهائياً؟ لا يمكن التراجع عن هذا الحذف.`, { ok: "حذف نهائياً", danger: true }))) return;
+    try { await db.collection(col).doc(id).delete(); window.Audit && Audit.log(kind === "doc" ? "doc.delete" : "meeting.delete", col, id, label, kind === "doc" ? {} : { date: x.date || "", status: x.status || "" }); UI.toast("حُذف نهائياً"); }
+    catch { UI.toast("تعذّر الحذف", "err"); }
+  }
+  function archivedTab(a){
+    const d = allDocs.filter(x => x.archived && x.assocId === a.id), m = allMeets.filter(x => x.archived && x.assocId === a.id);
+    if (!d.length && !m.length) return '<p class="ig-empty">لا توجد عناصر مؤرشفة لهذه الجمعية.</p>';
+    const row = (kind, x, t, sub) => `<tr data-arc="${kind}" data-id="${esc(x.id)}"><td>${esc(t)}<small>${esc(sub)}</small></td><td>${fmtG((x.archivedAt || "").slice(0, 10))}<small>${esc(T() && T().personName ? T().personName(x.archivedBy) : x.archivedBy || "")}</small></td>
+      <td class="og-ta">${can ? '<button type="button" class="btn small ghost" data-a="restore">استعادة</button>' : ""}${admin ? '<button type="button" class="btn small ghost danger-text" data-a="purge">حذف نهائي</button>' : ""}</td></tr>`;
+    return `<p class="muted-text">العناصر المؤرشفة لا تظهر في القوائم ولا في الاستحقاقات، وتبقى محفوظة حتى تُستعاد.${admin ? " الحذف النهائي متاح للمدير فقط." : ""}</p>
+      <div class="og-tw"><table class="og-t"><thead><tr><th>العنصر</th><th>أُرشف في</th><th></th></tr></thead><tbody>${[
+        ...d.map(x => row("doc", x, x.title || x.kind || "وثيقة", "وثيقة")), ...m.map(x => row("meet", x, `${x.type || "اجتماع"}${x.number ? " " + x.number : ""}`, "محضر اجتماع · " + fmtG(x.date)))].join("")}</tbody></table></div>`;
+  }
   let pid = null, ptab = "overview", polAll = false;
 
   /* ---------- derived data ---------- */
@@ -53,7 +83,8 @@
       Object.entries(a.approvals || {}).forEach(([p, ap]) => { if (ap && isDay(ap.review) && polStage(a, p) !== "cancelled") out.push({ key: `r:${a.id}:${p}`, kind: "review", kindLabel: "مراجعة لائحة", title: "مراجعة " + policyTitle(p), assocId: a.id, date: ap.review, policy: p }); });
     });
     meets.forEach(m => (m.decisions || []).forEach(d => { if (isDay(d.due) && !decisionDone(d)) out.push({ key: `q:${m.id}:${d.id}`, kind: "decision", kindLabel: "قرار", title: d.text, assocId: m.assocId, date: d.due, meeting: m.id }); }));
-    return out.map(x => ({ ...x, assoc: assocName(x.assocId), days: days(x.date), band: band(days(x.date)) })).sort((a, b) => a.date.localeCompare(b.date));
+    // an archived association brings no deadlines
+    return out.filter(x => { const a = window.Assocs && Assocs.byId(x.assocId); return !(a && a.archived); }).map(x => ({ ...x, assoc: assocName(x.assocId), days: days(x.date), band: band(days(x.date)) })).sort((a, b) => a.date.localeCompare(b.date));
   }
   const taskOf = d => d.taskId && T() && T().byId ? T().byId.get(d.taskId) : null;
   const decisionDone = d => { const t = taskOf(d); return d.done || (t && t.status === "done"); };
@@ -124,8 +155,8 @@
   }
   async function removeDoc(id){
     const x = docs.find(d => d.id === id); if (!x) return;
-    if (!(await UI.confirm(`حذف «${x.title || x.kind}» من وثائق ${assocName(x.assocId)}؟`, { ok: "حذف", danger: true }))) return;
-    try { const dd = docs.find(x => x.id === id) || {}; await db.collection("assocDocs").doc(id).delete(); window.Audit && Audit.log("doc.delete", "assocDocs", id, [dd.title || dd.kind || "", assocName(dd.assocId)].filter(Boolean).join(" · ")); UI.toast("حُذفت الوثيقة"); } catch { UI.toast("تعذّر الحذف", "err"); }
+    if (!(await UI.confirm(`أرشفة «${x.title || x.kind}» من وثائق ${assocName(x.assocId)}؟ تختفي من القوائم والاستحقاقات، ويمكن استعادتها من تبويب «المؤرشفة» في ملف الجمعية.`, { ok: "أرشفة" }))) return;
+    await archiveItem("doc", id, true);
   }
   function docsTable(list, showAssoc){
     if (!list.length) return `<p class="ig-empty">لا توجد وثائق مسجّلة بعد.${can ? " أضف الترخيص وشهادة التسجيل وغيرها لتصلك تنبيهات قبل انتهائها." : ""}</p>`;
@@ -134,7 +165,7 @@
       return `<tr data-doc="${esc(x.id)}"><td><b>${esc(x.title || x.kind)}</b>${x.title ? `<small>${esc(x.kind)}</small>` : ""}${x.file ? `<small><a href="${esc(x.file.url)}" target="_blank" rel="noopener">📎 ${esc(x.file.name)}</a></small>` : ""}</td>
         ${showAssoc ? `<td>${esc(assocName(x.assocId))}</td>` : ""}<td dir="ltr" class="og-num">${esc(x.number || "—")}</td><td>${fmtG(x.issued)}</td><td>${fmtG(x.expires)}<small>${fmtH(x.expires)}</small></td>
         <td>${b ? pill(left(d), b[1]) : '<span class="muted-text">بلا انتهاء</span>'}</td>
-        <td class="og-act">${can ? `<button type="button" class="btn small" data-a="renew">تجديد</button><button type="button" class="btn small ghost" data-a="edit">تعديل</button><button type="button" class="btn small ghost danger-text" data-a="del" aria-label="حذف">حذف</button>` : ""}</td></tr>`; }).join("")}</tbody></table></div>`;
+        <td class="og-act">${can ? `<button type="button" class="btn small" data-a="renew">تجديد</button><button type="button" class="btn small ghost" data-a="edit">تعديل</button><button type="button" class="btn small ghost danger-text" data-a="del" aria-label="أرشفة">أرشفة</button>` : ""}</td></tr>`; }).join("")}</tbody></table></div>`;
   }
 
   /* ---------- meetings and decisions ---------- */
@@ -152,7 +183,7 @@
     const ctx = mctx(), items = boardItems(m);
     return `<header class="ig-rbar"><button class="btn small ghost" type="button" data-m="back"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>الاجتماعات</button>
       <div class="ig-rt"><h1>${esc(m.type || "اجتماع")}${m.number ? " رقم " + esc(m.number) : ""}</h1><span class="muted-text" id="mtState">${mt.dirty ? "تغييرات غير محفوظة" : ""}</span></div>
-      <div class="actions og-mact"><button class="btn small" type="button" data-m="preview"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>معاينة المحضر</span></button><button class="btn small" type="button" data-m="print"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg><span>طباعة المحضر</span></button><button class="btn small" type="button" data-m="pdf"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 17v3h16v-3"/></svg><span>حفظ PDF</span></button>${can ? '<button class="btn small primary" type="button" data-m="save"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M8 3v5h7V3M7 21v-7h10v7"/></svg><span>حفظ المحضر</span></button>' : ""}${mt.id && can ? '<span class="og-more"><button class="btn small ghost og-morebtn" type="button" data-m="more" aria-haspopup="menu" aria-expanded="false" aria-label="المزيد من الخيارات">⋯</button><div class="og-moremenu" role="menu" hidden><button type="button" role="menuitem" class="danger-text" data-m="del">حذف المحضر</button></div></span>' : ""}</div></header>
+      <div class="actions og-mact"><button class="btn small" type="button" data-m="preview"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><span>معاينة المحضر</span></button><button class="btn small" type="button" data-m="print"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg><span>طباعة المحضر</span></button><button class="btn small" type="button" data-m="pdf"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 17v3h16v-3"/></svg><span>حفظ PDF</span></button>${can ? '<button class="btn small primary" type="button" data-m="save"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h11l3 3v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M8 3v5h7V3M7 21v-7h10v7"/></svg><span>حفظ المحضر</span></button>' : ""}${mt.id && can ? '<span class="og-more"><button class="btn small ghost og-morebtn" type="button" data-m="more" aria-haspopup="menu" aria-expanded="false" aria-label="المزيد من الخيارات">⋯</button><div class="og-moremenu" role="menu" hidden><button type="button" role="menuitem" class="danger-text" data-m="del">أرشفة المحضر</button></div></span>' : ""}</div></header>
       <fieldset class="og-mform" ${ro}>
       ${sec("basic", "البيانات الأساسية للاجتماع", `<div class="as-grid">
         <label class="ig-f"><span>الجمعية <b class="req">*</b></span><select class="select" data-k="assocId">${assocOpts(m.assocId)}</select></label>
@@ -483,6 +514,8 @@
     const myDocs = docs.filter(x => x.assocId === a.id), myMeets = meets.filter(m => m.assocId === a.id), dl = deadlines().filter(x => x.assocId === a.id);
     const tasks = T() && T().list ? T().list.filter(t => !t.parentId && !t.archived && ((t.link && t.link.assocId === a.id) || (a.name && (t.title || "").includes(a.name)))) : [];
     const TABS = [["overview", "نظرة عامة"], ["docs", `الوثائق والاستحقاقات <i>${myDocs.length}</i>`], ["meetings", `الاجتماعات والقرارات <i>${myMeets.length}</i>`], ["policies", "اللوائح والسياسات"], ["tasks", `المهام المرتبطة <i>${tasks.filter(t => t.status !== "done" && t.status !== "cancelled").length}</i>`]];
+    const nArc = allDocs.filter(x => x.archived && x.assocId === a.id).length + allMeets.filter(x => x.archived && x.assocId === a.id).length;
+    if (nArc) TABS.push(["archived", `المؤرشفة <i>${nArc}</i>`]); else if (ptab === "archived") ptab = "overview";
     const logo = a.logo && a.logo.url;
     box.innerHTML = `<header class="ig-rbar"><button class="btn small ghost" type="button" data-p="back"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>الجمعيات</button></header>
       <section class="og-hero card"><span class="as-logo big">${logo ? `<img src="${esc(logo)}" alt="">` : `<b>${esc((a.shortName || a.name || "؟").trim()[0])}</b>`}</span>
@@ -490,7 +523,7 @@
         <div class="actions"><button class="btn small" type="button" data-p="edit">${can ? "تعديل البيانات" : "عرض كل البيانات"}</button>${can ? '<button class="btn small" type="button" data-p="doc">+ وثيقة</button><button class="btn small primary" type="button" data-p="meet">+ اجتماع</button>' : ""}</div></section>
       <div class="fu-tabs og-ptabs" role="tablist">${TABS.map(([k, l]) => `<button type="button" role="tab" data-pt="${k}" aria-pressed="${ptab === k}">${l}</button>`).join("")}</div>
       <div class="og-pbody">${ptab === "overview" ? overview(a, myDocs, myMeets, dl) : ptab === "docs" ? docsTable(myDocs.sort((x, y) => String(x.expires || "9").localeCompare(String(y.expires || "9"))), false)
-        : ptab === "meetings" ? meetingsList(myMeets.sort((x, y) => String(y.date || "").localeCompare(String(x.date || ""))), false) : ptab === "policies" ? policiesTab(a) : tasksTab(tasks)}</div>`;
+        : ptab === "meetings" ? meetingsList(myMeets.sort((x, y) => String(y.date || "").localeCompare(String(x.date || ""))), false) : ptab === "policies" ? policiesTab(a) : ptab === "archived" ? archivedTab(a) : tasksTab(tasks)}</div>`;
   }
   const boardOf = a => window.MeetAtt ? MeetAtt.boardList(a) : (a.board || []);
   function overview(a, myDocs, myMeets, dl){
@@ -536,6 +569,7 @@
     const act = e.target.closest("[data-a]");
     if (act){
       const k = act.dataset.a, tr = act.closest("tr");
+      if (tr && tr.dataset.arc){ if (k === "restore") archiveItem(tr.dataset.arc, tr.dataset.id, false); if (k === "purge") purgeItem(tr.dataset.arc, tr.dataset.id); return; }
       if (tr && tr.dataset.doc){ if (k === "renew") editDoc(tr.dataset.doc, {}, true); if (k === "edit") editDoc(tr.dataset.doc); if (k === "del") removeDoc(tr.dataset.doc); return; }
       if (k === "task" && tr && tr.dataset.task){ TaskDetail.open(tr.dataset.task); return; }
       if (tr && tr.dataset.dec){ const m = meets.find(x => x.id === tr.dataset.meet), d = m && (m.decisions || []).find(x => x.id === tr.dataset.dec);
@@ -565,7 +599,7 @@
       if (k === "totask") decisionToTask(i);
       if (k === "task"){ const d = mt.data.decisions[i]; if (d && d.taskId){ if (taskOf(d)) TaskDetail.open(d.taskId); else UI.toast("المهمة غير متاحة لك", "err"); } }
       if (k === "unfile"){ mt.data.file = null; markM(); drawMeetings(); }
-      if (k === "del"){ if (frozen()) return; if (!(await UI.confirm("حذف الاجتماع ومحضره نهائياً؟ المهام التي أُنشئت من قراراته تبقى.", { ok: "حذف", danger: true }))) return; try { const md = mt.data; await db.collection("meetings").doc(mt.id).delete(); window.Audit && Audit.log("meeting.delete", "meetings", mt.id, `${md.type || ""}${md.number ? " " + md.number : ""} · ${assocName(md.assocId)}`, { date: md.date || "", status: md.status || "" }); mt = null; UI.toast("حُذف الاجتماع"); drawMeetings(); } catch { UI.toast("تعذّر الحذف", "err"); } }
+      if (k === "del"){ if (frozen() || !mt.id) return; if (!(await UI.confirm("أرشفة الاجتماع ومحضره؟ يختفي من القوائم، ويمكن استعادته من تبويب «المؤرشفة» في ملف الجمعية. المهام التي أُنشئت من قراراته تبقى.", { ok: "أرشفة" }))) return; if (await archiveItem("meet", mt.id, true)){ mt = null; drawMeetings(); } }
     }
   });
   document.addEventListener("input", e => {
@@ -613,20 +647,20 @@
   function redraw(){ drawProfile(); drawMeetings(); drawDeadlines(); }
   function connect({ db: d, user }){
     unsubs.forEach(u => u()); unsubs = [];
-    db = d; me = user ? user.email : ""; docs = []; meets = []; can = false; mt = null;
+    db = d; me = user ? user.email : ""; docs = []; meets = []; allDocs = []; allMeets = []; can = false; mt = null;
     if (!db){ redraw(); return; }
     db.collection("allowed").doc(me).get().then(s => {
       const p = s.exists ? s.data() : {}; admin = p.role === "admin"; can = admin || !p.sections || p.sections.includes("governance");
       if (!can){ redraw(); emit(); return; }
-      unsubs.push(db.collection("assocDocs").onSnapshot(s => { docs = s.docs.map(x => ({ id: x.id, ...x.data() })); redraw(); emit(); }, e => console.warn("assocDocs", e.code || e)));
-      unsubs.push(db.collection("meetings").onSnapshot(s => { meets = s.docs.map(x => ({ id: x.id, ...x.data() }));
+      unsubs.push(db.collection("assocDocs").onSnapshot(s => { allDocs = s.docs.map(x => ({ id: x.id, ...x.data() })); docs = allDocs.filter(x => !x.archived); redraw(); emit(); }, e => console.warn("assocDocs", e.code || e)));
+      unsubs.push(db.collection("meetings").onSnapshot(s => { allMeets = s.docs.map(x => ({ id: x.id, ...x.data() })); meets = allMeets.filter(x => !x.archived);
         if (mt && mt.id && !mt.dirty){ const m = meets.find(x => x.id === mt.id); if (m) mt.data = JSON.parse(JSON.stringify(m)); else mt = null; }
         redraw(); emit(); }, e => console.warn("meetings", e.code || e)));
       redraw();
     }).catch(() => {});
     redraw();
   }
-  window.Orgs = { deadlines, docs: () => docs.slice(), meetings: () => meets.slice(), openProfile, openMeeting, profileId: () => pid, redraw: drawProfile };
+  window.Orgs = { deadlines, docs: () => docs.slice(), meetings: () => meets.slice(), openProfile, closeProfile: () => closeProfile(), openMeeting, profileId: () => pid, redraw: drawProfile };
   window.addEventListener("app:db", e => connect(e.detail));
   window.addEventListener("app:assocs", () => { drawProfile(); drawDeadlines(); emit(); if (mt && !mt.dirty) drawMeetings(); });
   window.addEventListener("app:heads", () => { if (mt) refreshHead(); if (window.NasaqDoc && NasaqDoc.isOpen()) NasaqDoc.refresh(); });
