@@ -1163,21 +1163,21 @@ body.rq-open{overflow:hidden}
 .ig-pv{flex:1.2;min-width:0;padding:20px;border-radius:14px;background:var(--raised)}
 /* the document: always paper, in both themes */
 .ig-doc{max-width:210mm;margin:0 auto;padding:48px 52px;background:#fff;color:#1c1b18;border-radius:4px;box-shadow:0 4px 20px rgba(0,0,0,.08);font-size:15px;line-height:1.95;overflow-wrap:anywhere}
-.ig-doc.writing::after{content:"";display:inline-block;width:2px;height:1.1em;margin-inline-start:2px;background:#1f7a6b;vertical-align:-3px;animation:igpulse .8s steps(2) infinite}
+.ig-doc.writing::after{content:"";display:inline-block;width:2px;height:1.1em;margin-inline-start:2px;background:var(--a1);vertical-align:-3px;animation:igpulse .8s steps(2) infinite}
 .ig-doc h1{margin:0 0 18px;font-size:26px;font-weight:700;line-height:1.5;text-align:center;color:#1c1b18}
-.ig-doc h2{margin:28px 0 10px;padding-bottom:6px;border-bottom:2px solid #1f7a6b;font-size:19px;font-weight:700;color:#174f46;break-after:avoid}
+.ig-doc h2{margin:28px 0 10px;padding-bottom:6px;border-bottom:2px solid var(--a1);font-size:19px;font-weight:700;color:var(--a2);break-after:avoid}
 .ig-doc h3{margin:18px 0 6px;font-size:16px;font-weight:700;color:#33312c;break-after:avoid}
 .ig-doc h4{margin:14px 0 4px;font-size:15px;font-weight:700}
 .ig-doc p{margin:0 0 10px}
 .ig-doc ul,.ig-doc ol{margin:0 0 10px;padding-inline-start:24px}
 .ig-doc li{margin:2px 0}
 .ig-doc strong{color:#111}
-.ig-doc blockquote{margin:10px 0;padding:8px 14px;border-inline-start:3px solid #1f7a6b;background:#f3f8f7;color:#33312c}
+.ig-doc blockquote{margin:10px 0;padding:8px 14px;border-inline-start:3px solid var(--a1);background:color-mix(in srgb,var(--a1) 6%,#fff);color:#33312c}
 .ig-doc hr{border:0;border-top:1px solid #d6d3cc;margin:20px 0}
 .ig-doc table{width:100%;border-collapse:collapse;margin:8px 0 14px;font-size:13px;line-height:1.7}
-.ig-doc th,.ig-doc td{border:1px solid #cfd8d5;padding:6px 8px;text-align:start;vertical-align:top}
-.ig-doc th{background:#e8f1ef;font-weight:700;color:#174f46}
-.ig-doc tr:nth-child(even) td{background:#fafcfb}
+.ig-doc th,.ig-doc td{border:1px solid color-mix(in srgb,var(--a2) 22%,#ddd);padding:6px 8px;text-align:start;vertical-align:top}
+.ig-doc th{background:color-mix(in srgb,var(--a1) 12%,#fff);font-weight:700;color:var(--a2)}
+.ig-doc tr:nth-child(even) td{background:color-mix(in srgb,var(--a1) 3%,#fff)}
 .ig-doc tr{break-inside:avoid}
 .ig-doc code{font-family:var(--font-mono);font-size:.9em;background:#f3f2ef;padding:1px 4px;border-radius:4px}
 #iniPrint{display:none}

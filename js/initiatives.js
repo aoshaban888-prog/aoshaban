@@ -374,8 +374,9 @@ ${pdf && !v("anText") ? "الوثيقة مرفقة أعلاه كملف PDF بع�
     window.addEventListener("afterprint", done); setTimeout(() => window.print(), 80);
   }
   function word(){
-    const css = `body{font-family:"Sakkal Majalla","Traditional Arabic",Arial,sans-serif;direction:rtl;font-size:14pt;line-height:1.6}h1{font-size:22pt;text-align:center}h2{font-size:16pt;color:#1f4e46;border-bottom:1px solid #999;padding-bottom:3pt;margin-top:18pt}h3{font-size:14pt}
-      table{border-collapse:collapse;width:100%;margin:6pt 0}th,td{border:1px solid #888;padding:4pt 6pt;text-align:right;vertical-align:top}th{background:#e8efed}`;
+    const cs = getComputedStyle(document.documentElement), a1 = cs.getPropertyValue("--a1").trim() || "#9333EA", a2 = cs.getPropertyValue("--a2").trim() || "#542580";
+    const css = `body{font-family:"Sakkal Majalla","Traditional Arabic",Arial,sans-serif;direction:rtl;font-size:14pt;line-height:1.6}h1{font-size:22pt;text-align:center}h2{font-size:16pt;color:${a2};border-bottom:1px solid ${a1};padding-bottom:3pt;margin-top:18pt}h3{font-size:14pt}
+      table{border-collapse:collapse;width:100%;margin:6pt 0}th,td{border:1px solid #888;padding:4pt 6pt;text-align:right;vertical-align:top}th{background:#f3eefa;color:${a2}}`;
     const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>${esc(fileName())}</title><style>${css}</style></head><body dir="rtl" lang="ar">${md(cur.markdown)}</body></html>`;
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + html], { type: "application/msword" })); a.download = fileName() + ".doc";
     document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
