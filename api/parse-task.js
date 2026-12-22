@@ -56,7 +56,7 @@ export default async function handler(req, res){
   const client = new Anthropic();
   try {
     const msg = await client.beta.messages.create({
-      model: "claude-opus-5-5",
+      model: "claude-sonnet-5-6",
       max_tokens: 2048,
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
@@ -65,8 +65,11 @@ export default async function handler(req, res){
       messages: [{ role: "user", content: `Now: ${now.replace("T", " ")} (${DAYS[wd]}).\nText: ${text}` }],
     });
     if (msg.stop_reason === "refusal") return res.status(422).json({ error: "refused" });
-    const block = msg.content.find(b => b.type === "text");
-    const out = block ? JSON.parse(block.text) : null;
+    // the JSON is used only when the model finished normally, read from the last text block (Claude Sonnet 5.6 can stop
+    // without matching the schema; the site then falls back to its own parser)
+    if (msg.stop_reason !== "end_turn") return res.status(502).json({ error: "empty" });
+    const block = msg.content.filter(b => b.type === "text").pop();
+    let out = null; try { out = block ? JSON.parse(block.text) : null; } catch { out = null; }
     if (!out || !out.title) return res.status(502).json({ error: "empty" });
     const date = /^\d{4}-\d{2}-\d{2}$/.test(out.date || "") ? out.date : null;
     const time = /^([01]\d|2[0-3]):[0-5]\d$/.test(out.time || "") ? out.time : null;

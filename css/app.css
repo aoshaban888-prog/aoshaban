@@ -1144,6 +1144,8 @@ body.rq-open{overflow:hidden}
 .ig-item:hover,.ig-item:focus-visible{border-color:color-mix(in srgb,var(--accent) 45%,transparent);background:color-mix(in srgb,var(--accent) 4%,var(--surface))}
 .ig-kind{flex:none;font-size:12px;font-weight:500;padding:3px 10px;border-radius:999px;background:var(--accent-soft);color:var(--accent)}
 .ig-kind.an{background:#fef3c7;color:#92400e}
+.ig-kind.sm{background:#dcfce7;color:#166534}
+.og-sumact{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .ig-it{flex:1;min-width:0}.ig-it b{display:block;font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ig-it small{font-size:12px;color:var(--muted)}
 .ig-empty{margin:0;padding:28px 16px;text-align:center;font-size:14px;color:var(--muted);border:1px dashed var(--line);border-radius:12px}
 .ig-rbar{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px;margin-bottom:16px}

@@ -202,6 +202,9 @@
         : sec("agenda", "جدول الأعمال", `<label class="ig-f"><span>بند في كل سطر</span><textarea class="input" rows="4" data-k="agenda">${esc(m.agenda || "")}</textarea></label>`)}
       ${items ? sec("minutes", "القرارات والتوصيات", AgendaItems.decisionsHtml(items, can) + legacyPanel(m, items))
         : sec("minutes", "المحضر والمناقشات", `<textarea class="input" rows="7" data-k="minutes" aria-label="المحضر والمناقشات">${esc(m.minutes || "")}</textarea>`)}
+      ${sec("sum", "ملخص المحضر", `<p class="muted-text">ملخص قصير للاجتماع وقراراته يكتبه الذكاء الاصطناعي من البنود والقرارات وأعداد الحضور (دون أسماء الحاضرين أو بريدهم)، ويمكنك تعديله قبل الحفظ.</p>
+        <textarea class="input" rows="6" data-k="summary" aria-label="ملخص المحضر" placeholder="لم يُكتب ملخص بعد">${esc(m.summary || "")}</textarea>
+        ${can ? `<div class="og-sumact"><button type="button" class="btn small" data-m="aisum"${aiBusy ? " disabled" : ""}>${aiBusy ? "جارٍ التلخيص…" : nz(m.summary) ? "إعادة التلخيص بالذكاء الاصطناعي" : "تلخيص بالذكاء الاصطناعي"}</button>${aiBusy ? '<button type="button" class="btn small ghost" data-m="aistop">إيقاف</button>' : ""}</div>` : ""}`, nz(m.summary) ? "✓" : "")}
       ${sec("dec", items ? "متابعة تنفيذ القرارات" : "القرارات والتوصيات", `<p class="muted-text">${items ? "لمتابعة التنفيذ: حوّل القرار إلى مهمة لها مسؤول وموعد. جدول المحضر يُبنى من «القرارات والتوصيات» لكل بند." : "حوّل كل قرار إلى مهمة لها مسؤول وموعد، وتتحدث حالته من المهمة."}</p>
         <datalist id="mtTopics">${(items ? items.map(x => nz(x.title)).filter(Boolean) : lines(m.agenda)).map(x => `<option value="${esc(x)}">`).join("")}</datalist>
         <datalist id="mtPeople">${people.map(p => `<option value="${esc(p.email)}">${esc(p.name || "")}</option>`).join("")}</datalist>
@@ -265,7 +268,7 @@
     const data = { assocId: m.assocId, type: m.type || MEET_TYPES[0], number: (m.number || "").trim(), status: MEET_ST[m.status] ? m.status : "planned", date: m.date || null, time: m.time || "", endTime: m.endTime || "", session: (m.session || "").trim(), place: (m.place || "").trim(),
       attendees: m.attendees || "", absent: m.absent || "", agenda: Array.isArray(m.items) ? m.items.map(x => nz(x.title)).filter(Boolean).join("\n") : m.agenda || "",
       items: Array.isArray(m.items) ? m.items.filter(x => nz(x.title) || nz(x.decisions)).map(x => ({ id: x.id || uid("i"), title: nz(x.title).slice(0, 2000), decisions: String(x.decisions || "").trim().slice(0, 20000) })) : (m.items || null),
-      minutesMoved: !!m.minutesMoved, minutes: m.minutes || "", file: m.file || null,
+      minutesMoved: !!m.minutesMoved, minutes: m.minutes || "", file: m.file || null, summary: nz(m.summary).slice(0, 20000),
       // the attendance as it was on the day (names, roles, term, statuses) and its counts
       headId: m.headId || "", ...docSnap(m),
       attendance: m.attendance && window.MeetAtt ? { ...MeetAtt.clean(m.attendance), result: MeetAtt.result(m.attendance, window.Assocs && Assocs.byId(m.assocId), m.type) } : (m.attendance || null),
@@ -332,6 +335,57 @@
     return { doc: { ...base, tpl } };
   }
   const nz = s => String(s ?? "").trim();
+  /* the minutes summary: the meeting as plain text (no names of attendees, no e-mail addresses) goes to /api/initiative,
+     and the text streams into «ملخص المحضر»; nothing is saved until the person saves the meeting */
+  let aiBusy = null;
+  const AI_ERR = { not_configured: "أداة الذكاء الاصطناعي لم تُفعَّل بعد: أضف مفتاح Claude (ANTHROPIC_API_KEY) في إعدادات مشروع Vercel.", unauthorized: "انتهت جلسة الدخول. سجّل الدخول من جديد ثم أعد المحاولة.",
+    rate_limited: "الخدمة مشغولة الآن. انتظر قليلاً ثم أعد المحاولة.", refused: "تعذّر تلخيص هذا المحضر.", too_long: "المحضر أطول من الحد المسموح للتلخيص.", network: "تعذّر الاتصال. تأكد من الإنترنت ثم أعد المحاولة." };
+  function minutesText(m){
+    const a = window.Assocs && Assocs.byId(m.assocId), out = [];
+    out.push(`الجمعية: ${a ? a.name : "—"}`, `نوع الاجتماع: ${m.type || "اجتماع"}${m.number ? " رقم " + m.number : ""}${m.session ? "، الدورة " + m.session : ""}`);
+    if (m.date) out.push(`التاريخ: ${m.date}${m.time ? " الساعة " + m.time : ""}${m.endTime ? " إلى " + m.endTime : ""}`);
+    if (m.place) out.push(`المكان: ${m.place}`);
+    const r = m.attendance && window.MeetAtt ? (m.attendance.result || MeetAtt.result(m.attendance, a, m.type)) : null;
+    if (r && r.total) out.push(`الحضور: ${r.present || 0} حاضر من ${r.total}، ${r.excused || 0} معتذر، ${r.absent || 0} غائب${r.quorum === "met" ? "، والنصاب مكتمل" : r.quorum === "notmet" ? "، والنصاب غير مكتمل" : ""}`);
+    const items = Array.isArray(m.items) ? m.items.filter(x => nz(x.title) || nz(x.decisions)) : null;
+    if (items && items.length) out.push("", "البنود وقراراتها:", ...items.map((x, i) => `${i + 1}. ${nz(x.title) || "بند"}${nz(x.decisions) ? "\n   القرارات والتوصيات: " + nz(x.decisions).replace(/\n+/g, " / ") : ""}`));
+    else if (lines(m.agenda).length) out.push("", "جدول الأعمال:", ...lines(m.agenda).map((x, i) => `${i + 1}. ${x}`));
+    if (nz(m.minutes) && !(items && m.minutesMoved)) out.push("", "المحضر والمناقشات:", nz(m.minutes));
+    const decs = (m.decisions || []).filter(d => nz(d.text));
+    if (decs.length) out.push("", "القرارات المطلوب تنفيذها:", ...decs.map((d, i) => `${i + 1}. ${d.topic ? "(" + nz(d.topic) + ") " : ""}${nz(d.text)}${d.due ? " — موعد التنفيذ " + d.due : ""}${d.done ? " — منفّذ" : ""}`));
+    return out.join("\n");
+  }
+  async function summarizeMinutes(){
+    if (!mt || aiBusy || !can || frozen()) return;
+    const m = mt.data, body = minutesText(m);
+    if (body.split("\n").length < 4 && !nz(m.minutes)){ UI.toast("اكتب بنود الاجتماع أو قراراته أولاً", "err"); return; }
+    if (nz(m.summary) && !(await UI.confirm("استبدال الملخص الحالي بملخص جديد؟", { ok: "استبدال" }))) return;
+    const prompt = `أنت أمين سر مجلس إدارة في جمعية أهلية سعودية. اكتب ملخصاً تنفيذياً لمحضر الاجتماع التالي بالعربية الفصحى.
+الصيغة: نص عادي بلا رموز Markdown ولا عناوين. فقرة افتتاحية من سطرين أو ثلاثة (نوع الاجتماع وتاريخه والحضور والنصاب إن وُجد)، ثم سطر «أبرز القرارات:» تليه القرارات في أسطر تبدأ بـ «- »، ثم سطر «المتابعة:» إن كانت هناك قرارات لها مواعيد تنفيذ.
+اعتمد على ما في المحضر فقط، ولا تضف أسماء أو أرقاماً أو قرارات غير مذكورة. اجعل الملخص في حدود 150 إلى 250 كلمة.
+
+المحضر:
+${body}`;
+    const ctl = new AbortController(); aiBusy = ctl; m.summary = ""; drawMeetings();
+    const box = () => document.querySelector('#mtView [data-k="summary"]');
+    let err = "", text = "";
+    try {
+      const token = window.appUser && window.appUser.getIdToken ? await window.appUser.getIdToken() : "";
+      const r = await fetch("/api/initiative", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + token }, body: JSON.stringify({ mode: "summarize", prompt }), signal: ctl.signal });
+      if (!r.ok){ let j = {}; try { j = await r.json(); } catch {} err = j.error || (r.status === 404 ? "not_configured" : "server"); }
+      else {
+        const rd = r.body.getReader(), dec = new TextDecoder();
+        for (;;){ const { done, value } = await rd.read(); if (done) break; text += dec.decode(value, { stream: true }); const b = box(); if (b) b.value = text.replace(/\n?\[\[ERROR:\w+\]\]\s*$/, ""); }
+        const e = /\[\[ERROR:(\w+)\]\]\s*$/.exec(text); if (e){ err = e[1]; text = text.replace(/\n?\[\[ERROR:\w+\]\]\s*$/, ""); }
+      }
+    } catch { err = ctl.signal.aborted ? "stopped" : "network"; }
+    aiBusy = null;
+    if (!mt || mt.data !== m) return;
+    m.summary = text.trim(); if (m.summary) markM(); drawMeetings();
+    if (err === "stopped") UI.toast("أوقف التلخيص");
+    else if (err) UI.alert(AI_ERR[err] || "تعذّر التلخيص الآن. أعد المحاولة بعد قليل.", { title: "تعذّر التلخيص" });
+    else if (m.summary) UI.toast("كُتب الملخص. راجعه ثم احفظ الاجتماع");
+  }
   const lines = s => String(s || "").split("\n").map(x => x.trim()).filter(Boolean);
   const tm = t => (t && window.NasaqTimePicker ? NasaqTimePicker.format(t).replace(/[⁦-⁩]/g, "") : t || "");
   // the topics (المحاور) and their decisions: the agenda items in order, each with the decisions whose topic is that item (by its text,
@@ -592,6 +646,8 @@
       if (k === "pdf") pdfMeeting();
       if (k === "heads" && window.HRLetters) HRLetters.openHeads();
       if (k === "mlink" && Array.isArray(mt.data.items) && mt.data.items.length === 1){ if (!(await UI.confirm("إضافة نص «المحضر والمناقشات» السابق إلى قرارات البند الأول؟ يمكنك تعديله بعد ذلك.", { ok: "إضافة" }))) return; const it = mt.data.items[0]; it.decisions = [nz(it.decisions), nz(mt.data.minutes)].filter(Boolean).join("\n"); mt.data.minutesMoved = true; markM(); drawMeetings(); }
+      if (k === "aisum") summarizeMinutes();
+      if (k === "aistop" && aiBusy) aiBusy.abort();
       if (k === "mdone"){ mt.data.minutesMoved = true; markM(); drawMeetings(); }
       if (k === "more"){ const menu = mb.parentElement.querySelector(".og-moremenu"); if (menu){ menu.hidden = !menu.hidden; mb.setAttribute("aria-expanded", String(!menu.hidden)); if (!menu.hidden) menu.querySelector("button").focus(); } }
       if (k === "adddec"){ (mt.data.decisions ||= []).push({ id: uid("q"), text: "", owner: "", due: "" }); markM(); drawMeetings(); setTimeout(() => { const t = [...document.querySelectorAll('#mtView [data-d="text"]')].pop(); t && t.focus(); }, 20); }

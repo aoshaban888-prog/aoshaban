@@ -160,6 +160,25 @@
     return (tool.createPrompt || CREATE_PROMPT).replace(/\{\{(\w+)\}\}/g, (m, k) => fill[k] ?? "").replace(/\n{3,}/g, "\n\n");
   }
   const analyzePrompt = () => (tool.analyzePrompt || ANALYZE_PROMPT).replace("{{documentText}}", pdf && !v("anText") ? "الوثيقة مرفقة أعلاه كملف PDF بعنوان «" + pdf.name + "»." : (pdf ? "الوثيقة مرفقة أعلاه كملف PDF، وهذه ملاحظات أو نص إضافي منها:\n" : "") + v("anText"));
+  /* ---------- the summary of a document (same upload form as the analysis) ---------- */
+  const SUM_LEN = { short: "مختصراً في حدود 200 كلمة", medium: "متوسط الطول في حدود 400 إلى 500 كلمة", long: "مفصّلاً في حدود 900 كلمة" };
+  const summarizePrompt = () => `أنت محلل ومحرر في القطاع غير الربحي السعودي. لخّص الوثيقة أدناه بالعربية الفصحى تلخيصاً أميناً يفهمه قارئ مشغول.
+
+اكتب بصيغة Markdown بهذا الترتيب:
+# ملخص: (عنوان الوثيقة كما يظهر فيها، أو عنوان قصير يصفها)
+## الخلاصة
+فقرة من ثلاثة إلى خمسة أسطر: ما الوثيقة، ولمن، وما أهم ما فيها.
+## أبرز النقاط
+نقاط قصيرة مرتبة حسب أهميتها.
+## أرقام وتواريخ مهمة
+جدول أو نقاط بالأرقام والمبالغ والتواريخ والمدد الواردة في الوثيقة (احذف هذا القسم إن لم توجد).
+## ما يتطلب إجراءً أو قراراً
+الالتزامات والمواعيد والقرارات المطلوبة (احذف هذا القسم إن لم يوجد).
+
+القواعد: اعتمد على ما في الوثيقة فقط ولا تضف معلومات أو استنتاجات من خارجها، وانقل الأرقام والأسماء الرسمية كما هي. اجعل الملخص ${SUM_LEN[$("anSumLen").value] || SUM_LEN.medium}.
+
+${pdf && !v("anText") ? "الوثيقة مرفقة أعلاه كملف PDF بعنوان «" + pdf.name + "»." : (pdf ? "الوثيقة مرفقة أعلاه كملف PDF، وهذه ملاحظات أو تعليمات إضافية عنها:\n" : "نص الوثيقة:\n") + v("anText")}`;
+  let anMode = "analyze";
   const formInput = () => Object.fromEntries(["inAssoc", "inVision", "inMission", "inGoals", "inField", "inCity", "inName", "inIdea", "inBenef", "inDur", "inTarget", "inStart", "inEnd", "inLen", "inTone", "inBudget", "inDirect"].map(id => [id, $(id).value]).concat([["inBudgetOn", $("inBudgetOn").checked], ["inReserve", $("inReserve").checked], ["axes", [...document.querySelectorAll("#inAxes input:checked")].map(c => c.value)], ["avoid", [...document.querySelectorAll("#inAvoid input:checked")].map(c => c.value)]]));
   function fillForm(inp){
     if (!inp) return;
@@ -237,15 +256,15 @@
     if (!db){ UI.alert("سجّل الدخول أولاً"); return; }
     if (mode === "create" && !v("inIdea")){ UI.toast("اكتب فكرة المبادرة", "err"); $("inIdea").focus(); return; }
     if (mode === "create" && !v("inAssoc")){ UI.toast("اكتب اسم الجمعية", "err"); $("inAssoc").focus(); return; }
-    const prompt = mode === "create" ? createPrompt() : analyzePrompt();
-    cur = { kind: mode === "create" ? "doc" : "analysis", markdown: "", input: mode === "create" ? formInput() : { anText: v("anText").slice(0, 30000), pdfName: pdf ? pdf.name : "", pdfUrl: pdf && pdf.url ? pdf.url : "", fileUrl: !pdf && src ? src.url : "", fileName: !pdf && src ? src.name : "" }, assocName: mode === "create" ? v("inAssoc") : "", title: "" };
+    const prompt = mode === "create" ? createPrompt() : mode === "summarize" ? summarizePrompt() : analyzePrompt();
+    cur = { kind: mode === "create" ? "doc" : mode === "summarize" ? "summary" : "analysis", markdown: "", input: mode === "create" ? formInput() : { ...(mode === "summarize" ? { sumLen: $("anSumLen").value } : {}), anText: v("anText").slice(0, 30000), pdfName: pdf ? pdf.name : "", pdfUrl: pdf && pdf.url ? pdf.url : "", fileUrl: !pdf && src ? src.url : "", fileName: !pdf && src ? src.name : "" }, assocName: mode === "create" ? v("inAssoc") : "", title: "" };
     curId = null; showResult(); setRun(true, "جارٍ الكتابة…");
     const ctl = new AbortController(); running = ctl; const t0 = Date.now();
     const tick = setInterval(() => { const s = Math.round((Date.now() - t0) / 1000); $("resRun").textContent = `جارٍ الكتابة… ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} · ${cur.markdown.length.toLocaleString("en")} حرف`; }, 1000);
     let err = "";
     try {
       const token = window.appUser && window.appUser.getIdToken ? await window.appUser.getIdToken() : "";
-      const r = await fetch("/api/initiative", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + token }, body: JSON.stringify({ mode, prompt, ...(mode === "analyze" && pdf ? (pdf.url ? { pdfUrl: pdf.url } : { pdf: pdf.data }) : {}) }), signal: ctl.signal });
+      const r = await fetch("/api/initiative", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + token }, body: JSON.stringify({ mode, prompt, ...(mode !== "create" && pdf ? (pdf.url ? { pdfUrl: pdf.url } : { pdf: pdf.data }) : {}) }), signal: ctl.signal });
       if (!r.ok){ let j = {}; try { j = await r.json(); } catch {} err = j.error || (r.status === 404 ? "not_configured" : "server"); }
       else {
         const rd = r.body.getReader(), dec = new TextDecoder(); let last = 0;
@@ -254,7 +273,7 @@
       }
     } catch (e){ err = ctl.signal.aborted ? "stopped" : "network"; }
     clearInterval(tick); running = null;
-    cur.title = cur.kind === "doc" ? (v("inName") || titleOf(cur.markdown) || "وثيقة مبادرة") : `تحليل: ${pdf && !v("anText") ? pdf.name.replace(/\.pdf$/i, "") : titleOf(v("anText")) || v("anText").slice(0, 60)}`;
+    cur.title = cur.kind === "doc" ? (v("inName") || titleOf(cur.markdown) || "وثيقة مبادرة") : cur.kind === "summary" && /^ملخص/.test(titleOf(cur.markdown) || "") ? titleOf(cur.markdown).slice(0, 200) : `${cur.kind === "summary" ? "ملخص" : "تحليل"}: ${pdf && !v("anText") ? pdf.name.replace(/\.pdf$/i, "") : titleOf(v("anText")) || v("anText").slice(0, 60)}`;
     paint(); setRun(false);
     $("resName").textContent = cur.title;
     if (err === "stopped") UI.toast("أوقفت الكتابة");
@@ -272,7 +291,7 @@
   function showResult(){
     if ($("resToProj")) $("resToProj").hidden = !(cur && cur.kind === "doc" && window.Projects);
     $("iniForms").hidden = true; $("iniResult").hidden = false;
-    $("resName").textContent = cur.title || (cur.kind === "doc" ? "وثيقة جديدة" : "تحليل الوثيقة");
+    $("resName").textContent = cur.title || (cur.kind === "doc" ? "وثيقة جديدة" : cur.kind === "summary" ? "ملخص الوثيقة" : "تحليل الوثيقة");
     $("resEditor").hidden = true; $("resEdit").setAttribute("aria-pressed", "false");
     $("resAgain").hidden = !cur.input || cur.legacy || (!!cur.input.pdfName && !cur.input.pdfUrl && (!pdf || pdf.name !== cur.input.pdfName));
     const orig = cur.input && (cur.input.pdfUrl || cur.input.fileUrl);
@@ -292,7 +311,8 @@
   $("resAgain").addEventListener("click", async () => {
     if (!(await UI.confirm("إعادة الكتابة من جديد بنفس المدخلات؟ تُنشأ وثيقة جديدة وتبقى هذه في سجلّي.", { ok: "إعادة الكتابة" }))) return;
     const inp = cur.input, kind = cur.kind; closeResult();
-    if (kind === "doc"){ setTab("create"); fillForm(inp); generate("create"); } else { setTab("analyze"); $("anText").value = inp.anText || ""; if (inp.pdfUrl){ pdf = { name: inp.pdfName, url: inp.pdfUrl }; showFile(inp.pdfName, true); } syncAn(); generate("analyze"); }
+    const am = kind === "summary" ? "summarize" : "analyze";
+    if (kind === "doc"){ setTab("create"); fillForm(inp); generate("create"); } else { setTab(am); $("anText").value = inp.anText || ""; if (inp.sumLen) $("anSumLen").value = inp.sumLen; if (inp.pdfUrl){ pdf = { name: inp.pdfName, url: inp.pdfUrl }; showFile(inp.pdfName, true); } syncAn(); generate(am); }
   });
 
   /* ---------- saving (سجلّي) ---------- */
@@ -335,7 +355,7 @@
     list.forEach(d => {
       const el = document.createElement("article"); el.className = "ig-item"; el.tabIndex = 0;
       const when = d.updatedAt ? new Intl.DateTimeFormat("ar-SA-u-ca-gregory-nu-latn", { day: "numeric", month: "short", year: "numeric" }).format(new Date(d.updatedAt)) : "";
-      el.innerHTML = `<span class="ig-kind ${d.kind === "analysis" ? "an" : ""}">${d.kind === "analysis" ? "تحليل" : "وثيقة"}</span><div class="ig-it"><b></b><small></small></div><div class="ig-ia"></div>`;
+      el.innerHTML = `<span class="ig-kind ${d.kind === "analysis" ? "an" : d.kind === "summary" ? "sm" : ""}">${d.kind === "analysis" ? "تحليل" : d.kind === "summary" ? "ملخص" : "وثيقة"}</span><div class="ig-it"><b></b><small></small></div><div class="ig-ia"></div>`;
       el.querySelector("b").textContent = d.title || "بدون عنوان";
       el.querySelector("small").textContent = [d.assocName, when, admin && d.owner !== me ? d.ownerName || d.owner : ""].filter(Boolean).join(" · ");
       if (canEdit(d)){ const b = document.createElement("button"); b.type = "button"; b.className = "linkbtn danger-text"; b.textContent = "حذف"; b.addEventListener("click", e => { e.stopPropagation(); remove(d); }); el.querySelector(".ig-ia").append(b); }
@@ -381,12 +401,15 @@
   function setTab(t){
     tab = t;
     document.querySelectorAll("[data-igtab]").forEach(b => b.setAttribute("aria-selected", b.dataset.igtab === t ? "true" : "false"));
-    $("igCreate").hidden = t !== "create"; $("igAnalyze").hidden = t !== "analyze"; $("igLog").hidden = t !== "log";
+    $("igCreate").hidden = t !== "create"; $("igAnalyze").hidden = t !== "analyze" && t !== "summarize"; $("igLog").hidden = t !== "log";
+    if (t === "analyze" || t === "summarize"){ anMode = t; const s = t === "summarize";
+      $("anSumBox").hidden = !s; $("anGoT").textContent = s ? "تلخيص الوثيقة" : "تحليل النص";
+      $("anHintT").textContent = s ? "ارفع ملفاً أو الصق نص الوثيقة المراد تلخيصها" : "ارفع ملفاً أو الصق النص المراد تحليله ومقارنته بالهيكل المعياري"; }
     if (t === "log") renderLog();
   }
   document.querySelectorAll("[data-igtab]").forEach(b => b.addEventListener("click", () => setTab(b.dataset.igtab)));
   $("igCreate").addEventListener("submit", e => { e.preventDefault(); generate("create"); });
-  $("igAnalyze").addEventListener("submit", e => { e.preventDefault(); generate("analyze"); });
+  $("igAnalyze").addEventListener("submit", e => { e.preventDefault(); generate(anMode); });
   $("inAvoid").innerHTML = Object.entries(AVOID).map(([k, [l]]) => `<label class="s-check"><input type="checkbox" value="${k}"> <span>${esc(l)}</span></label>`).join("");
   $("inAxes").innerHTML = AXES.map(a => `<label class="s-check"><input type="checkbox" value="${esc(a)}"> <span>${esc(a)}</span></label>`).join("");
   window.addEventListener("beforeunload", e => { if (running){ e.preventDefault(); } });
