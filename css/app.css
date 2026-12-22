@@ -3085,3 +3085,22 @@ body.ndv-open{overflow:hidden}
 .ai-legacy-a{display:flex;flex-wrap:wrap;gap:8px}.ai-legacy ul{margin:4px 0 0;padding-inline-start:18px}
 
 .og-frozen{margin:0 0 12px;padding:10px 14px;border-radius:10px;border:1px solid color-mix(in srgb,var(--ok) 35%,transparent);background:color-mix(in srgb,var(--ok) 9%,transparent);font-size:13.5px}
+
+/* مساعد الصياغة (js/ai-assist.js): the ✦ button on writing fields, its menu and the result window */
+.ai-fab{position:fixed;z-index:150;display:inline-flex;align-items:center;gap:4px;height:26px;padding:0 9px;border-radius:999px;border:1px solid var(--line-soft);background:var(--surface);color:var(--accent);font:inherit;font-size:12.5px;font-weight:500;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.08);opacity:.92}
+.ai-fab:hover,.ai-fab:focus-visible{opacity:1;background:var(--accent-soft)}
+.ai-fab[hidden]{display:none}
+.ai-menu{position:fixed;z-index:210;min-width:190px;background:var(--surface);color:var(--ink);border:1px solid var(--line-soft);border-radius:12px;box-shadow:var(--shadow-lg);padding:6px;display:flex;flex-direction:column}
+.ai-menu .ai-mh{margin:2px 8px 6px;font-size:12px;color:var(--muted)}
+.ai-menu button{all:unset;cursor:pointer;padding:8px 10px;border-radius:8px;font-size:14px;text-align:start}
+.ai-menu button:hover,.ai-menu button:focus-visible{background:var(--accent-soft);color:var(--accent)}
+.ai-dlg{width:min(640px,calc(100vw - 32px));top:10vh}
+.ai-dlg h2 small{font-size:13px;font-weight:400;color:var(--muted)}
+.ai-out{white-space:pre-wrap;line-height:1.9;font-size:15px;max-height:46vh;overflow:auto;padding:12px 14px;margin:8px 0 10px;border:1px solid var(--line-soft);border-radius:10px;background:var(--bg);min-height:72px}
+.ai-wait{color:var(--muted)}
+.ai-err{color:var(--danger,#b91c1c);margin:0}
+.ai-note{font-size:13px;margin:0 0 14px}
+.ai-ask textarea{width:100%;margin:6px 0 14px}
+.ig-prep{animation:aiPulse 1.6s ease-in-out infinite}
+@keyframes aiPulse{50%{opacity:.45}}
+@media (prefers-reduced-motion:reduce){.ig-prep{animation:none}}

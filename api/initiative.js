@@ -1,4 +1,4 @@
-// POST /api/initiative  { mode: "create" | "analyze" | "summarize", prompt }  →  text/plain, streamed as Claude writes it
+// POST /api/initiative  { mode: "create" | "analyze" | "summarize" | "assist", prompt }  →  text/plain, streamed as Claude writes it
 // Writes an initiative document (or an analysis or a summary of a document, or a summary of meeting minutes) from a prompt
 // the page assembles from its form.
 // Only signed-in users listed in Firestore allowed/{email} may call it (same check as /api/parse-task).
@@ -30,7 +30,7 @@ export default async function handler(req, res){
 
   const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
   const prompt = String(body.prompt || "").trim();
-  if (!prompt || !["create", "analyze", "summarize"].includes(body.mode)) return res.status(400).json({ error: "bad_request" });
+  if (!prompt || !["create", "analyze", "summarize", "assist"].includes(body.mode)) return res.status(400).json({ error: "bad_request" });
   if (prompt.length > MAX_PROMPT) return res.status(413).json({ error: "too_long" });
   // the analysis may carry the document as a PDF file, placed before the instructions
   const withFile = body.mode === "analyze" || body.mode === "summarize";
@@ -51,7 +51,8 @@ export default async function handler(req, res){
       max_tokens: 64000,
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
-      output_config: { effort: body.mode === "summarize" ? "low" : "medium" },
+      // low effort everywhere: the text starts sooner; the prompts carry the structure the documents need
+      output_config: { effort: "low" },
       messages: [{ role: "user", content }],
     }, { signal: stop.signal });
     for await (const ev of stream){

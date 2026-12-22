@@ -260,7 +260,7 @@ ${pdf && !v("anText") ? "الوثيقة مرفقة أعلاه كملف PDF بع�
     cur = { kind: mode === "create" ? "doc" : mode === "summarize" ? "summary" : "analysis", markdown: "", input: mode === "create" ? formInput() : { ...(mode === "summarize" ? { sumLen: $("anSumLen").value } : {}), anText: v("anText").slice(0, 30000), pdfName: pdf ? pdf.name : "", pdfUrl: pdf && pdf.url ? pdf.url : "", fileUrl: !pdf && src ? src.url : "", fileName: !pdf && src ? src.name : "" }, assocName: mode === "create" ? v("inAssoc") : "", title: "" };
     curId = null; showResult(); setRun(true, "جارٍ الكتابة…");
     const ctl = new AbortController(); running = ctl; const t0 = Date.now();
-    const tick = setInterval(() => { const s = Math.round((Date.now() - t0) / 1000); $("resRun").textContent = `جارٍ الكتابة… ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")} · ${cur.markdown.length.toLocaleString("en")} حرف`; }, 1000);
+    const tick = setInterval(() => { const s = Math.round((Date.now() - t0) / 1000); const t = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; $("resRun").textContent = cur.markdown.length ? `جارٍ الكتابة… ${t} · ${cur.markdown.length.toLocaleString("en")} حرف` : `يُحضّر المحتوى قبل الكتابة… ${t}`; }, 1000);
     let err = "";
     try {
       const token = window.appUser && window.appUser.getIdToken ? await window.appUser.getIdToken() : "";
@@ -285,7 +285,7 @@ ${pdf && !v("anText") ? "الوثيقة مرفقة أعلاه كملف PDF بع�
     $("resStop").hidden = !on; ["resEdit", "resPrint", "resWord", "resSave", "resAgain"].forEach(id => { $(id).disabled = on; });
     $("resDoc").classList.toggle("writing", on);
   }
-  function paint(){ $("resDoc").innerHTML = md(cur.markdown) || '<p class="muted-text">…</p>'; if (!$("resEditor").hidden && document.activeElement !== $("resText")) $("resText").value = cur.markdown; }
+  function paint(){ $("resDoc").innerHTML = md(cur.markdown) || (running ? '<p class="muted-text ig-prep">يقرأ الذكاء الاصطناعي المدخلات ويُحضّر هيكل الوثيقة، وسيبدأ النص بالظهور هنا خلال لحظات…</p>' : '<p class="muted-text">…</p>'); if (!$("resEditor").hidden && document.activeElement !== $("resText")) $("resText").value = cur.markdown; }
 
   /* ---------- result view ---------- */
   function showResult(){
