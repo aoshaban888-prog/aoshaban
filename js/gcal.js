@@ -277,7 +277,7 @@
   /* ---------- when to sync: after changes (quietly), every 10 minutes, and on coming back to the tab ---------- */
   let laterT = 0;
   const later = (ms = 15000) => { clearTimeout(laterT); laterT = setTimeout(() => sync(false), ms); };
-  ["app:tasks", "app:orgs", "app:assocs", "app:life", "app:forms"].forEach(ev => window.addEventListener(ev, () => { if (P().on) later(); if (F().token) feedLater(); }));
+  ["app:tasks", "app:orgs", "app:assocs", "app:life", "app:forms", "app:funds"].forEach(ev => window.addEventListener(ev, () => { if (P().on) later(); if (F().token) feedLater(); }));
   setInterval(() => { if (P().on && !document.hidden) sync(false); }, 10 * 60000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden && P().on){ const l = lsGet("gcal-last", null); if (!l || Date.now() - new Date(l.at) > 5 * 60000) later(2000); } });
   window.addEventListener("app:db", e => {

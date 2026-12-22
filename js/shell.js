@@ -13,10 +13,12 @@
     "hr/requests": "الطلبات",
     "projects/initiatives": "منشئ وثائق المبادرات",
     "projects/forms": "الاستبيانات", "projects/registry": "سجل المشاريع", "projects/reports": "مركز التقارير",
-    "admin": "التمكين التقني",
+    "admin": "التمكين التقني", "funds": "لوحة تنمية الموارد المالية",
     "admin/requests": "إدارة الطلبات الإدارية",
     "admin/permissions": "صلاحيات المستخدمين",
     "about": "عن النظام",
+    "funds/dashboard": "لوحة تنمية الموارد المالية", "funds/donors": "الجهات المانحة", "funds/requests": "طلبات الدعم", "funds/opportunities": "الفرص التمويلية",
+    "funds/followups": "المتابعة والتذكيرات", "funds/archive": "أرشيف المشاريع", "funds/reports": "تقارير تنمية الموارد المالية",
     "orgs/associations": "الجمعيات", "orgs/deadlines": "مركز الوثائق والاستحقاقات", "orgs/meetings": "الاجتماعات والقرارات",
   };
   const DEFAULT = () => (window.siteSettings && ROUTES[window.siteSettings.startPage]) ? window.siteSettings.startPage : "home";
@@ -41,6 +43,7 @@
     let r = location.hash.replace(/^#\/?/, "");
     if (MOVED[r]){ r = MOVED[r]; history.replaceState(null, "", "#/" + r); }
     if (!ROUTES[r]) r = DEFAULT();
+    if (r === "funds"){ r = "funds/dashboard"; history.replaceState(null, "", "#/" + r); }
     if (r === "life"){ r = "life/dashboard"; history.replaceState(null, "", "#/" + r); }
     document.querySelectorAll(".view").forEach(v => { v.hidden = v.dataset.view !== r && !(v.dataset.prefix && r.startsWith(v.dataset.prefix)); });
     // a group is current for its own routes and for any page linked inside it (المهام sits inside الشؤون الإدارية)

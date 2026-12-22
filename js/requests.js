@@ -9,7 +9,9 @@
 (() => {
   const $ = id => document.getElementById(id);
   const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-  const SECTIONS = [["tasks", "المهام"], ["governance", "الحوكمة"], ["hr", "الموارد البشرية"], ["projects", "إدارة المشاريع"]];
+  const SECTIONS = [["tasks", "المهام"], ["governance", "الحوكمة"], ["hr", "الموارد البشرية"], ["projects", "إدارة المشاريع"], ["funds", "تنمية الموارد المالية"]];
+  // a member without a saved list has the first four (as in firestore.rules); تنمية الموارد المالية is given by hand only
+  const SEC_DEFAULT = ["tasks", "governance", "hr", "projects"];
   // permissions inside the letters pages; members start with «submit» only
   const PERMS = [
     ["submit", "رفع الخطاب للاعتماد"], ["issue", "حفظ وطباعة (إصدار الخطاب برقم)"], ["printDraft", "طباعة بدون حفظ"], ["editText", "تعديل نص الخطاب وتنسيقه"],
@@ -105,7 +107,7 @@
 
   /* ---------- access: sections and admin pages follow the user's permissions ---------- */
   function applyAccess(){
-    const sec = isAdmin() || !my.sections ? null : new Set(my.sections);
+    const sec = isAdmin() ? null : new Set(my.sections || SEC_DEFAULT);
     document.querySelectorAll("[data-sec]").forEach(el => {
       const k = el.dataset.sec;
       const hide = k === "admin" ? !isAdmin() : !!sec && !sec.has(k);
@@ -119,8 +121,8 @@
   function guard(r){
     if (!r) return;
     const top = r.split("/")[0];
-    const sec = isAdmin() || !my.sections ? null : new Set(my.sections);
-    const blocked = ((top === "admin" || top === "orgs") && !isAdmin()) || (sec && ["tasks", "governance", "hr", "projects"].includes(top) && !sec.has(top));
+    const sec = isAdmin() ? null : new Set(my.sections || SEC_DEFAULT);
+    const blocked = ((top === "admin" || top === "orgs") && !isAdmin()) || (sec && ["tasks", "governance", "hr", "projects", "funds"].includes(top) && !sec.has(top));
     if (blocked && db){ UI.toast("لا تملك صلاحية فتح هذا القسم", "err"); location.hash = "#/home"; }
   }
   window.addEventListener("app:view", e => { guard(e.detail); if (e.detail === "hr/requests") renderList(); });
@@ -484,7 +486,7 @@
     if (!isAdmin()) return;
     list.innerHTML = "";
     users.slice().sort((a, b) => (b.role === "admin") - (a.role === "admin") || (a.name || a.id).localeCompare(b.name || b.id)).forEach(u => {
-      const adm = u.role === "admin", P = permsOf(u), secs = u.sections || SECTIONS.map(x => x[0]);
+      const adm = u.role === "admin", P = permsOf(u), secs = u.sections || SEC_DEFAULT;
       const card = document.createElement("article"); card.className = "card pm-card" + (adm ? " admin" : "");
       card.innerHTML = `<header class="pm-h"><div class="pm-who"><span class="pm-name"></span><bdi class="pm-mail"></bdi></div><span class="pm-role"></span><input class="input pm-job" type="text" maxlength="60" placeholder="المسمى الوظيفي" aria-label="المسمى الوظيفي"><select class="select pm-preset" aria-label="قالب صلاحيات"></select></header>
         <div class="pm-groups"><fieldset><legend>الأقسام</legend><div class="pm-sec"></div></fieldset><fieldset><legend>الخطابات</legend><div class="pm-let"></div></fieldset><fieldset><legend>إعدادات الخطابات</legend><div class="pm-set"></div></fieldset></div>`;
@@ -511,7 +513,7 @@
         host.append(l);
       };
       SECTIONS.forEach(([k, label]) => box(card.querySelector(".pm-sec"), k, label, adm || secs.includes(k), on => {
-        const cur = new Set(u.sections || SECTIONS.map(x => x[0])); on ? cur.add(k) : cur.delete(k); setPerm(u.id, { sections: [...cur] });
+        const cur = new Set(u.sections || SEC_DEFAULT); on ? cur.add(k) : cur.delete(k); setPerm(u.id, { sections: [...cur] });
       }));
       const setOne = (k, on) => { const next = { ...permsOf(u), [k]: on }; setPerm(u.id, { perms: next, canIssue: !!next.issue }); };
       PERMS.forEach(([k, label]) => box(card.querySelector(".pm-let"), k, label, P[k], on => setOne(k, on)));

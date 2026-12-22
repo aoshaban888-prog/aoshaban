@@ -61,9 +61,9 @@
   }
 
   /* ---------- the unified calendar page ---------- */
-  const KINDS = { task: ["المهام", "#7c3aed"], goal: ["الأهداف", "#16a34a"], review: ["مراجعات اللوائح", "#b45309"], board: ["دورات المجالس", "#0f766e"], form: ["الاستبيانات", "#2563eb"], doc: ["وثائق الجمعيات", "#dc2626"], meeting: ["الاجتماعات", "#0891b2"], gcal: ["Google Calendar", "#1a73e8"] };
+  const KINDS = { task: ["المهام", "#7c3aed"], goal: ["الأهداف", "#16a34a"], review: ["مراجعات اللوائح", "#b45309"], board: ["دورات المجالس", "#0f766e"], form: ["الاستبيانات", "#2563eb"], doc: ["وثائق الجمعيات", "#dc2626"], meeting: ["الاجتماعات", "#0891b2"], fund: ["تنمية الموارد المالية", "#0d9488"], gcal: ["Google Calendar", "#1a73e8"] };
   let filt = { kinds: Object.keys(KINDS), assoc: "" };
-  try { const s = JSON.parse(localStorage.getItem("app-cal-filt") || "null"); if (s){ if (!s.v4 && Array.isArray(s.kinds)) s.kinds = [...new Set([...s.kinds, "doc", "meeting"])]; if (!s.v5 && Array.isArray(s.kinds)) s.kinds = [...new Set([...s.kinds, "gcal"])]; filt = { ...filt, ...s, v4: true, v5: true }; } } catch {}
+  try { const s = JSON.parse(localStorage.getItem("app-cal-filt") || "null"); if (s){ if (!s.v4 && Array.isArray(s.kinds)) s.kinds = [...new Set([...s.kinds, "doc", "meeting"])]; if (!s.v5 && Array.isArray(s.kinds)) s.kinds = [...new Set([...s.kinds, "gcal"])]; if (!s.v6 && Array.isArray(s.kinds)) s.kinds = [...new Set([...s.kinds, "fund"])]; filt = { ...filt, ...s, v4: true, v5: true, v6: true }; } } catch {}
   // every item from the sections (no filters): the page filters it, the Google Calendar sync sends it
   function allEvents(){
     const out = [], T = window.Tasks;
@@ -77,6 +77,7 @@
       Orgs.docs().filter(x => x.expires).forEach(x => out.push({ key: "d:" + x.id, date: x.expires, title: `انتهاء ${x.title || x.kind} · ${(Assocs.byId(x.assocId) || {}).name || ""}`, kind: "doc", kindLabel: "وثيقة", color: KINDS.doc[1], assoc: (Assocs.byId(x.assocId) || {}).name, href: "#/orgs/deadlines" }));
       Orgs.meetings().filter(m => m.date).forEach(m => out.push({ key: "m:" + m.id, date: m.date, time: m.time || null, title: `${m.type}${m.number ? " " + m.number : ""} · ${(Assocs.byId(m.assocId) || {}).name || ""}`, kind: "meeting", kindLabel: "اجتماع", color: KINDS.meeting[1], assoc: (Assocs.byId(m.assocId) || {}).name, href: "#/orgs/meetings" }));
     }
+    if (window.Funds && Funds.access) Funds.events().forEach(e => out.push(e)); // تنمية الموارد المالية: follow-ups, expected replies, opportunity deadlines
     (window.FormsList ? FormsList() : []).filter(f => f.settings && f.settings.closeAt).forEach(f => out.push({ key: "f:" + f.id, date: f.settings.closeAt, title: `إغلاق استبيان: ${f.title}`, kind: "form", kindLabel: "استبيان", color: KINDS.form[1], href: "#/projects/forms" }));
     return out;
   }
@@ -132,7 +133,7 @@
   window.Calendar_ics = ics;
   $("calIcs") && $("calIcs").addEventListener("click", ics);
   $("calAdd") && $("calAdd").addEventListener("click", () => { location.hash = "#/tasks"; setTimeout(() => { const i = $("tkQuickIn"); if (i){ i.focus(); i.value = "موعد "; } }, 200); });
-  ["app:tasks", "app:life", "app:assocs", "app:forms", "app:orgs", "app:gcal"].forEach(ev => window.addEventListener(ev, () => { clearTimeout(page._t); page._t = setTimeout(page, 60); }));
+  ["app:tasks", "app:life", "app:assocs", "app:forms", "app:orgs", "app:gcal", "app:funds"].forEach(ev => window.addEventListener(ev, () => { clearTimeout(page._t); page._t = setTimeout(page, 60); }));
   window.addEventListener("app:view", e => { if (e.detail === "calendar") setTimeout(page, 30); });
 
   window.Calendar = { render, today, allEvents, icsText };

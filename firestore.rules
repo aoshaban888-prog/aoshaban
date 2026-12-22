@@ -367,6 +367,68 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // تنمية الموارد المالية: only the admin and the people given the "funds" section (it is not in the default list above)
+    // read or write any of it. A record keeps the person who made it; only they or an admin remove it.
+    function fundKeeps() {
+      return resource == null ? request.resource.data.createdBy == myEmail() : request.resource.data.get("createdBy", "") == resource.data.get("createdBy", "");
+    }
+    function amountOk(d, k) {
+      return d.get(k, 0) is number && d.get(k, 0) >= 0 && d.get(k, 0) < 1000000000000;
+    }
+    function validGrant(d) {
+      return d.project is string && d.project.size() > 0 && d.project.size() <= 300
+        && d.status in ["draft", "ready", "submitted", "review", "missing", "accepted", "partial", "rejected", "awaitPay", "recvPartial", "recvFull", "closed"]
+        && d.no is string && d.no.size() <= 40 && d.get("donorId", "") is string
+        && amountOk(d, "cost") && amountOk(d, "requested") && amountOk(d, "approved")
+        && d.get("payments", []) is list && d.get("payments", []).size() <= 200
+        && d.get("followups", []) is list && d.get("followups", []).size() <= 300
+        && d.get("history", []) is list && d.get("history", []).size() <= 300
+        && d.get("files", []) is list && d.get("files", []).size() <= 80
+        && d.get("desc", "") is string && d.get("desc", "").size() <= 5000
+        && d.get("archived", false) is bool;
+    }
+    match /fundGrants/{id} {
+      allow read: if section("funds");
+      allow create, update: if section("funds") && validGrant(request.resource.data) && fundKeeps()
+                            && (resource == null || request.resource.data.no == resource.data.no);
+      allow delete: if section("funds") && (isAdmin() || resource.data.get("createdBy", "") == myEmail());
+    }
+    match /fundDonors/{id} {
+      allow read: if section("funds");
+      allow create, update: if section("funds") && fundKeeps() && request.resource.data.name is string
+                            && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 200
+                            && request.resource.data.get("files", []) is list && request.resource.data.get("files", []).size() <= 80;
+      allow delete: if section("funds") && (isAdmin() || resource.data.get("createdBy", "") == myEmail());
+    }
+    match /fundOpps/{id} {
+      allow read: if section("funds");
+      allow create, update: if section("funds") && fundKeeps() && request.resource.data.name is string
+                            && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 200 && amountOk(request.resource.data, "amount");
+      allow delete: if section("funds") && (isAdmin() || resource.data.get("createdBy", "") == myEmail());
+    }
+    // a target per association, year and quarter (0 = the whole year): the id says which, so there is never two
+    match /fundTargets/{id} {
+      allow read: if section("funds");
+      allow create, update: if section("funds") && id == request.resource.data.assocId + "_" + string(request.resource.data.year) + "_" + string(request.resource.data.quarter)
+                            && request.resource.data.quarter in [0, 1, 2, 3, 4] && amountOk(request.resource.data, "amount") && request.resource.data.by == myEmail();
+      allow delete: if section("funds");
+    }
+    // attachments up to about 700 KB, inside the database: never public, read only by the section
+    match /fundFiles/{id} {
+      allow read: if section("funds");
+      allow create: if section("funds") && request.resource.data.by == myEmail() && request.resource.data.data is string
+                    && request.resource.data.data.size() <= 960000 && request.resource.data.name is string && request.resource.data.name.size() <= 200;
+      allow delete: if section("funds") && (isAdmin() || resource.data.by == myEmail());
+    }
+    // the request number FR-YYYY-0001: it only moves forward (back to 1 in a new year)
+    match /fundMeta/{id} {
+      allow read: if section("funds");
+      allow write: if section("funds") && id == "counter" && request.resource.data.keys().hasOnly(["year", "last"])
+                   && request.resource.data.year is int && request.resource.data.last is int && request.resource.data.last >= 1
+                   && (resource == null || request.resource.data.year > resource.data.year
+                       || (request.resource.data.year == resource.data.year && request.resource.data.last > resource.data.last));
+    }
+
     // سجل العمليات: anyone allowed adds their own entries with the server's time; nobody edits or removes one; admins read
     match /audit/{id} {
       allow read: if isAdmin();

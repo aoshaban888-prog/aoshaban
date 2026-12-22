@@ -33,10 +33,10 @@
 <meta name="apple-mobile-web-app-title" content="نَسَق">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="apple-touch-icon" href="/img/icons/apple-touch-icon.png?v=n2">
-<script src="js/boot.js?v=20261223d"></script>
-<script src="js/i18n.js?v=20261223d"></script>
-<link rel="stylesheet" href="css/library.css?v=20261223d">
-<link rel="stylesheet" href="css/app.css?v=20261223d">
+<script src="js/boot.js?v=20261223e"></script>
+<script src="js/i18n.js?v=20261223e"></script>
+<link rel="stylesheet" href="css/library.css?v=20261223e">
+<link rel="stylesheet" href="css/app.css?v=20261223e">
 </head>
 <body>
 <div class="login" id="login" hidden>
@@ -123,6 +123,16 @@
         <a class="sub" href="#/projects/initiatives"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg>منشئ وثائق المبادرات</a>
         <a class="sub" href="#/projects/forms"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg>الاستبيانات</a>
         <a class="sub" href="#/projects/reports"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="6" rx="1"/><rect x="12" y="8" width="3" height="10" rx="1"/><rect x="17" y="5" width="3" height="13" rx="1"/></svg>مركز التقارير</a>
+      </div>
+      <button class="nav-group" data-sec="funds" type="button" id="frBtn" data-group="funds" aria-expanded="false" aria-controls="frSub"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 17.5h3.5l3.2 1.6a3 3 0 0 0 2.3.2L20 16.8a1.5 1.5 0 0 0-1-2.8l-4.6 1.2"/><path d="M6.5 14.5h4.3a1.7 1.7 0 0 1 0 3.4H9"/><circle cx="15.5" cy="7.5" r="4"/><path d="M15.5 5.6v3.8M14 7.5h3"/></svg><span>تنمية الموارد المالية</span><svg class="nav-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <div class="nav-sub" data-sec="funds" id="frSub" hidden>
+        <a class="sub" href="#/funds/dashboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>لوحة التحكم</a>
+        <a class="sub" href="#/funds/donors"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18"/><path d="M4 21V10l8-6 8 6v11"/><path d="M9 21v-6h6v6"/><path d="M12 8.5v.01"/></svg>الجهات المانحة</a>
+        <a class="sub" href="#/funds/requests"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 11v6M10 12.5h3a1 1 0 0 1 0 2h-2a1 1 0 0 0 0 2h3"/></svg>طلبات الدعم</a>
+        <a class="sub" href="#/funds/opportunities"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/></svg>الفرص التمويلية</a>
+        <a class="sub" href="#/funds/followups"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg>المتابعة والتذكيرات</a>
+        <a class="sub" href="#/funds/archive"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></svg>أرشيف المشاريع</a>
+        <a class="sub" href="#/funds/reports"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 5-6"/></svg>التقارير والإحصائيات</a>
       </div>
       <button class="nav-group" type="button" id="orgBtn" data-group="orgs" data-sec="admin" aria-expanded="false" aria-controls="orgSub"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V8l7-4 7 4v13"/><path d="M9 21v-5h6v5"/><path d="M9 11h.01M15 11h.01"/></svg><span>إدارة الجمعيات</span><svg class="nav-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
       <div class="nav-sub" id="orgSub" data-sec="admin" hidden>
@@ -777,6 +787,10 @@
       <header class="page-h"><div><p class="crumb">إدارة الجمعيات</p><h1>الاجتماعات والقرارات</h1><p class="rq-subh">محاضر اجتماعات المجالس والجمعيات العمومية واللجان، وكل قرار يتحول إلى مهمة لها مسؤول وموعد وتتحدث حالته منها.</p></div><div class="actions"><button class="btn primary" type="button" id="mtNew" hidden>+ اجتماع جديد</button></div></header>
       <div id="mtView"></div>
     </section>
+    <section class="view" data-view="funds/dashboard" data-prefix="funds/" hidden>
+      <header class="page-h"><div><p class="crumb">تنمية الموارد المالية</p><h1 id="frTitle">لوحة التحكم</h1><p class="rq-subh" id="frSubh"></p></div><div class="actions" id="frActs"></div></header>
+      <div id="frView"></div>
+    </section>
     <section class="view" data-view="projects/registry" hidden>
       <header class="page-h"><div><p class="crumb">إدارة المشاريع</p><h1>سجل المشاريع</h1><p class="rq-subh">كل مشاريع الجهة في مكان واحد: الحالة والإنجاز من مهام المشروع، والميزانية والمستفيدون والمؤشرات، مع الجمعية ووثيقة المبادرة.</p></div><div class="actions"><button class="btn" type="button" id="pjPromote" hidden>إضافة من مشاريع المهام</button><button class="btn primary" type="button" id="pjNew" hidden>+ مشروع جديد</button></div></header>
       <div id="pjView"></div>
@@ -1383,55 +1397,59 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js" defer></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js" defer></script>
-<script src="js/prefs.js?v=20261223d" defer></script>
-<script src="js/ui.js?v=20261223d" defer></script>
-<script src="js/nasaq-dt.js?v=20261223d" defer></script>
-<script src="js/ai-assist.js?v=20261223d" defer></script>
-<script src="js/audit.js?v=20261223d" defer></script>
-<script src="js/library.js?v=20261223d" defer></script>
+<script src="js/prefs.js?v=20261223e" defer></script>
+<script src="js/ui.js?v=20261223e" defer></script>
+<script src="js/nasaq-dt.js?v=20261223e" defer></script>
+<script src="js/ai-assist.js?v=20261223e" defer></script>
+<script src="js/audit.js?v=20261223e" defer></script>
+<script src="js/library.js?v=20261223e" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/adhan@4.4.3/lib/bundles/adhan.umd.min.js" defer></script>
-<script src="js/cloud.js?v=20261223d" defer></script>
-<script src="js/task-core.js?v=20261223d" defer></script>
-<script src="js/smart-task.js?v=20261223d" defer></script>
-<script src="js/reminders.js?v=20261223d" defer></script>
-<script src="js/life.js?v=20261223d" defer></script>
-<script src="js/home.js?v=20261223d" defer></script>
-<script src="js/calendar.js?v=20261223d" defer></script>
-<script src="js/gcal.js?v=20261223d" defer></script>
-<script src="js/focus.js?v=20261223d" defer></script>
-<script src="js/tasks.js?v=20261223d" defer></script>
-<script src="js/task-detail.js?v=20261223d" defer></script>
-<script src="js/slider.js?v=20261223d" defer></script>
-<script src="js/settings.js?v=20261223d" defer></script>
-<script src="js/fonts.js?v=20261223d" defer></script>
-<script src="js/achievements.js?v=20261223d" defer></script>
-<script src="js/hr.js?v=20261223d" defer></script>
-<script src="js/sa-banks.js?v=20261223d" defer></script>
-<script src="js/form-bar.js?v=20261223d" defer></script>
-<script src="js/assocs.js?v=20261223d" defer></script>
-<script src="js/doc-engine.js?v=20261223d" defer></script>
-<script src="js/minutes-tpl.js?v=20261223d" defer></script>
-<script src="js/agenda-items.js?v=20261223d" defer></script>
-<script src="js/meeting-att.js?v=20261223d" defer></script>
-<script src="js/orgs.js?v=20261223d" defer></script>
-<script src="js/projects.js?v=20261223d" defer></script>
-<script src="js/forms.js?v=20261223d" defer></script>
-<script src="js/initiatives.js?v=20261223d" defer></script>
-<script src="js/requests.js?v=20261223d" defer></script>
-<script src="js/table-tools.js?v=20261223d" defer></script>
-<script src="js/login.js?v=20261223d" defer></script>
-<script src="js/backup.js?v=20261223d" defer></script>
-<script src="js/notif.js?v=20261223d" defer></script>
-<script src="js/nav.js?v=20261223d" defer></script>
-<script src="js/pwa.js?v=20261223d" defer></script>
-<script src="js/shell.js?v=20261223d" defer></script>
-<script src="js/presence.js?v=20261223d" defer></script>
+<script src="js/cloud.js?v=20261223e" defer></script>
+<script src="js/task-core.js?v=20261223e" defer></script>
+<script src="js/smart-task.js?v=20261223e" defer></script>
+<script src="js/reminders.js?v=20261223e" defer></script>
+<script src="js/life.js?v=20261223e" defer></script>
+<script src="js/home.js?v=20261223e" defer></script>
+<script src="js/calendar.js?v=20261223e" defer></script>
+<script src="js/gcal.js?v=20261223e" defer></script>
+<script src="js/focus.js?v=20261223e" defer></script>
+<script src="js/tasks.js?v=20261223e" defer></script>
+<script src="js/task-detail.js?v=20261223e" defer></script>
+<script src="js/slider.js?v=20261223e" defer></script>
+<script src="js/settings.js?v=20261223e" defer></script>
+<script src="js/fonts.js?v=20261223e" defer></script>
+<script src="js/achievements.js?v=20261223e" defer></script>
+<script src="js/hr.js?v=20261223e" defer></script>
+<script src="js/sa-banks.js?v=20261223e" defer></script>
+<script src="js/form-bar.js?v=20261223e" defer></script>
+<script src="js/assocs.js?v=20261223e" defer></script>
+<script src="js/doc-engine.js?v=20261223e" defer></script>
+<script src="js/minutes-tpl.js?v=20261223e" defer></script>
+<script src="js/agenda-items.js?v=20261223e" defer></script>
+<script src="js/meeting-att.js?v=20261223e" defer></script>
+<script src="js/orgs.js?v=20261223e" defer></script>
+<script src="js/projects.js?v=20261223e" defer></script>
+<script src="js/xlsx-lite.js?v=20261223e" defer></script>
+<script src="js/funds.js?v=20261223e" defer></script>
+<script src="js/funds-pages.js?v=20261223e" defer></script>
+<script src="js/funds-io.js?v=20261223e" defer></script>
+<script src="js/forms.js?v=20261223e" defer></script>
+<script src="js/initiatives.js?v=20261223e" defer></script>
+<script src="js/requests.js?v=20261223e" defer></script>
+<script src="js/table-tools.js?v=20261223e" defer></script>
+<script src="js/login.js?v=20261223e" defer></script>
+<script src="js/backup.js?v=20261223e" defer></script>
+<script src="js/notif.js?v=20261223e" defer></script>
+<script src="js/nav.js?v=20261223e" defer></script>
+<script src="js/pwa.js?v=20261223e" defer></script>
+<script src="js/shell.js?v=20261223e" defer></script>
+<script src="js/presence.js?v=20261223e" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/docx-preview@0.3.2/dist/docx-preview.min.js" defer></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js" defer></script>
-<script src="js/dash.js?v=20261223d" defer></script>
-<script src="js/analytics.js?v=20261223d" defer></script>
-<script src="js/dash-custom.js?v=20261223d" defer></script>
-<script src="js/followups.js?v=20261223d" defer></script>
+<script src="js/dash.js?v=20261223e" defer></script>
+<script src="js/analytics.js?v=20261223e" defer></script>
+<script src="js/dash-custom.js?v=20261223e" defer></script>
+<script src="js/followups.js?v=20261223e" defer></script>
 </body>
 </html>

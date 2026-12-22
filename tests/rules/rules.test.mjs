@@ -15,6 +15,9 @@ const people = {
   ap2: { role: "member", sections: ["hr"] },
   sin: { role: "member", sections: ["hr"] },
   out: { role: "member", sections: ["tasks"] },
+  fr1: { role: "member", sections: ["funds"] },
+  fr2: { role: "member", sections: ["funds", "tasks"] },
+  def: { role: "member" },
 };
 const mail = k => `${k}@x.com`;
 const as = k => env.authenticatedContext(k, { email: mail(k), email_verified: true }).firestore();
@@ -172,4 +175,61 @@ test("someone not in the allowed list reads nothing", async () => {
   const stranger = env.authenticatedContext("zz", { email: "zz@x.com", email_verified: true }).firestore();
   await assertFails(getDoc(doc(stranger, "associations", "a1")));
   await assertFails(getDoc(doc(stranger, "requests", "r1")));
+});
+
+/* ---------- تنمية الموارد المالية ---------- */
+const grant = (by, o = {}) => ({ no: "FR-2026-0001", project: "مشروع", status: "submitted", donorId: "d1", requested: 50000, approved: 0, payments: [], followups: [], history: [], files: [], archived: false, createdBy: mail(by), ...o });
+test("only the admin and people given the funds section read support requests; members do not have it by default", async () => {
+  await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), "fundGrants", "g1"), grant("fr1")));
+  for (const k of ["fr1", "fr2", "admin"]) await assertSucceeds(getDoc(doc(as(k), "fundGrants", "g1")));
+  for (const k of ["out", "gov", "def"]) await assertFails(getDoc(doc(as(k), "fundGrants", "g1")));
+  await assertFails(getDocs(collection(as("def"), "fundDonors")));
+  await assertSucceeds(getDocs(collection(as("fr1"), "fundDonors")));
+});
+test("a support request is created with its maker, a known status and amounts that are not negative", async () => {
+  await assertSucceeds(setDoc(doc(as("fr1"), "fundGrants", "n1"), grant("fr1")));
+  await assertFails(setDoc(doc(as("fr1"), "fundGrants", "n2"), grant("fr2")));
+  await assertFails(setDoc(doc(as("fr1"), "fundGrants", "n3"), grant("fr1", { status: "maybe" })));
+  await assertFails(setDoc(doc(as("fr1"), "fundGrants", "n4"), grant("fr1", { requested: -5 })));
+  await assertFails(setDoc(doc(as("fr1"), "fundGrants", "n5"), grant("fr1", { project: "" })));
+  await assertFails(setDoc(doc(as("out"), "fundGrants", "n6"), grant("out")));
+});
+test("the team updates a request but never its number or its maker; only the maker or the admin deletes it", async () => {
+  await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), "fundGrants", "g1"), grant("fr1")));
+  await assertSucceeds(updateDoc(doc(as("fr2"), "fundGrants", "g1"), { status: "accepted", approved: 40000 }));
+  await assertFails(updateDoc(doc(as("fr2"), "fundGrants", "g1"), { no: "FR-2026-0999" }));
+  await assertFails(updateDoc(doc(as("fr2"), "fundGrants", "g1"), { createdBy: mail("fr2") }));
+  await assertFails(deleteDoc(doc(as("fr2"), "fundGrants", "g1")));
+  await assertSucceeds(deleteDoc(doc(as("fr1"), "fundGrants", "g1")));
+  await env.withSecurityRulesDisabled(c => setDoc(doc(c.firestore(), "fundGrants", "g2"), grant("fr1")));
+  await assertSucceeds(deleteDoc(doc(as("admin"), "fundGrants", "g2")));
+});
+test("the request counter only moves forward", async () => {
+  await assertSucceeds(setDoc(doc(as("fr1"), "fundMeta", "counter"), { year: 2026, last: 1 }));
+  await assertSucceeds(setDoc(doc(as("fr1"), "fundMeta", "counter"), { year: 2026, last: 6 }));
+  await assertFails(setDoc(doc(as("fr1"), "fundMeta", "counter"), { year: 2026, last: 6 }));
+  await assertFails(setDoc(doc(as("fr1"), "fundMeta", "counter"), { year: 2026, last: 2 }));
+  await assertSucceeds(setDoc(doc(as("fr1"), "fundMeta", "counter"), { year: 2027, last: 1 }));
+  await assertFails(setDoc(doc(as("out"), "fundMeta", "counter"), { year: 2028, last: 1 }));
+});
+test("attachments inside the database are read by the section only, and stay small", async () => {
+  await assertSucceeds(setDoc(doc(as("fr1"), "fundFiles", "f1"), { grantId: "g1", name: "iban.pdf", type: "application/pdf", size: 10, data: "QUJD", by: mail("fr1"), at: "t" }));
+  await assertFails(setDoc(doc(as("fr1"), "fundFiles", "f2"), { grantId: "g1", name: "big.pdf", data: "A".repeat(960001), by: mail("fr1") }));
+  await assertFails(getDoc(doc(as("out"), "fundFiles", "f1")));
+  await assertFails(getDoc(doc(as("gov"), "fundFiles", "f1")));
+  await assertSucceeds(getDoc(doc(as("fr2"), "fundFiles", "f1")));
+  await assertFails(deleteDoc(doc(as("fr2"), "fundFiles", "f1")));
+  await assertSucceeds(deleteDoc(doc(as("fr1"), "fundFiles", "f1")));
+});
+test("a financial target's id names its association, year and quarter", async () => {
+  await assertSucceeds(setDoc(doc(as("fr1"), "fundTargets", "a1_2026_0"), { assocId: "a1", year: 2026, quarter: 0, amount: 500000, by: mail("fr1") }));
+  await assertFails(setDoc(doc(as("fr1"), "fundTargets", "a1_2026_9"), { assocId: "a1", year: 2026, quarter: 0, amount: 500000, by: mail("fr1") }));
+  await assertFails(setDoc(doc(as("fr1"), "fundTargets", "a1_2026_1"), { assocId: "a1", year: 2026, quarter: 1, amount: -1, by: mail("fr1") }));
+  await assertFails(setDoc(doc(as("def"), "fundTargets", "a1_2026_2"), { assocId: "a1", year: 2026, quarter: 2, amount: 1, by: mail("def") }));
+});
+test("donors keep their maker and a name", async () => {
+  await assertSucceeds(setDoc(doc(as("fr1"), "fundDonors", "d1"), { name: "مؤسسة مانحة", files: [], createdBy: mail("fr1") }));
+  await assertFails(setDoc(doc(as("fr1"), "fundDonors", "d2"), { name: "", createdBy: mail("fr1") }));
+  await assertSucceeds(updateDoc(doc(as("fr2"), "fundDonors", "d1"), { phone: "0500000000" }));
+  await assertFails(updateDoc(doc(as("fr2"), "fundDonors", "d1"), { createdBy: mail("fr2") }));
 });
