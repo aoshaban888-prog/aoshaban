@@ -43,7 +43,7 @@
     if (!ROUTES[r]) r = DEFAULT();
     if (r === "life"){ r = "life/dashboard"; history.replaceState(null, "", "#/" + r); }
     document.querySelectorAll(".view").forEach(v => { v.hidden = v.dataset.view !== r && !(v.dataset.prefix && r.startsWith(v.dataset.prefix)); });
-    // a group is current for its own routes and for any page linked inside it (المهام sits inside إدارة حياتي الشخصية)
+    // a group is current for its own routes and for any page linked inside it (المهام sits inside الشؤون الإدارية)
     const inGroup = g => r === g.key || r.startsWith(g.key + "/") || !!g.sub.querySelector(`a[href="#/${r}"]`);
     groups.forEach(g => g.btn.classList.toggle("has-current", inGroup(g)));
     document.querySelectorAll(".nav a").forEach(a => {
