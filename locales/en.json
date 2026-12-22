@@ -1637,6 +1637,26 @@
     "مكررة": "Duplicates",
     "أعمدة الجدول": "Table columns",
     "الافتراضي": "Default",
-    "لا تملك صلاحية قسم تنمية الموارد المالية. يمنحها مدير النظام من «صلاحيات المستخدمين».": "You don't have access to Financial Resource Development. The system admin grants it from User permissions."
+    "لا تملك صلاحية قسم تنمية الموارد المالية. يمنحها مدير النظام من «صلاحيات المستخدمين».": "You don't have access to Financial Resource Development. The system admin grants it from User permissions.",
+    "نوع البيانات في الورقة": "What this sheet holds",
+    "طلبات دعم (صف لكل طلب)": "Support requests (one row per request)",
+    "مقارنة الدعم بالسنوات (البرامج المدعومة في كل سنة)": "Support by year (programmes supported each year)",
+    "قائمة جهات مانحة (بيانات وتواصل ومواعيد)": "Donor list (details, contacts and dates)",
+    "سنة البيانات (حين تذكر الورقة الشهر دون السنة، مثل «الجهات المانحة لشهر يناير»)": "Year of the data (when the sheet gives the month without the year, e.g. “donors for January”)",
+    "عمود الجهة المانحة:": "Donor column:",
+    "تُضاف إلى ملف كل جهة (في الخانات الفارغة فقط):": "Added to each donor's profile (empty fields only):",
+    "جهات جديدة ستُضاف": "New donors to add",
+    "جهات موجودة تُكمَّل بياناتها": "Existing donors to complete",
+    "موجودة ولا جديد فيها": "Existing, nothing new",
+    "ما سيُضاف": "What will be added",
+    "جهات أُكملت بياناتها": "Donors completed",
+    "طلبات استُوردت بنجاح": "Requests imported",
+    "عرض الجهات المانحة": "View donors",
+    "المدينة / النطاق الجغرافي": "City / geographic scope",
+    "البرنامج غير مذكور: سُمّي «دعم عام»": "Programme not given: named “General support”",
+    "برنامج مدعوم بلا مبلغ": "Supported programme without an amount",
+    "«تم التحويل» بلا مبلغ: افتُرض استلام كامل المبلغ": "“Transferred” without an amount: full amount assumed received",
+    "بريد غير صحيح: أُضيف إلى الملاحظات": "Invalid email: added to notes",
+    "مخفية": "hidden"
   }
 }

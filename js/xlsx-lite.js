@@ -1,5 +1,5 @@
 /* Excel files without a library: window.XLSX.read(file) and window.XLSX.write(sheets, fileName).
-   read(file)  → Promise<[{ name, rows: [[cell, …], …] }]>  (.xlsx and .csv; dates come back as "YYYY-MM-DD", numbers as numbers)
+   read(file)  → Promise<[{ name, rows: [[cell, …], …], merges: [{ r0, c0, r1, c1 }], hidden }]>  (.xlsx and .csv; dates come back as "YYYY-MM-DD", numbers as numbers)
    write([{ name, rows, rtl, widths }], fileName) downloads a real .xlsx (bold first row, right-to-left sheets for Arabic).
    The zip is read with the browser's own DecompressionStream and written uncompressed ("stored"), which Excel opens as usual. */
 (() => {
@@ -81,7 +81,8 @@
         }
         rows[ri] = Array.from(row, v => v ?? "");
       }
-      out.push({ name, rows: Array.from(rows, r => r || []) });
+      const merges = [...x.matchAll(/<mergeCell\b[^>]*ref="([A-Z]+)(\d+):([A-Z]+)(\d+)"/g)].map(g => ({ c0: colN(g[1]), r0: +g[2] - 1, c1: colN(g[3]), r1: +g[4] - 1 }));
+      out.push({ name, rows: Array.from(rows, r => r || []), merges, hidden: /\bstate="(hidden|veryHidden)"/.test(m[0]) });
     }
     return out;
   }
