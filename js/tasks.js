@@ -239,6 +239,17 @@
     if (t.link){ const b = el.querySelector(".tk-link"); b.hidden = false; b.textContent = t.link.label; b.title = t.link.type === "policy" ? "فتح اللائحة" : "فتح سجل الخطابات";
       b.addEventListener("click", e => { e.stopPropagation(); openLink(t.link); }); }
     if (db && canEdit(t)){ const mb = document.createElement("button"); mb.type = "button"; mb.className = "tk-kebab"; mb.setAttribute("aria-label", "خيارات المهمة"); mb.textContent = "⋯"; mb.addEventListener("click", e => { e.stopPropagation(); actionMenu(mb, t); }); el.querySelector(".tk-top").append(mb); }
+    // a small circle: one tap marks the task done (another tap brings it back)
+    const tick = document.createElement("button"); tick.type = "button"; tick.className = "tk-tick" + (t.status === "done" ? " on" : "");
+    tick.setAttribute("aria-label", t.status === "done" ? "إرجاع المهمة إلى غير منجزة" : "تعليم المهمة كمنجزة"); tick.title = t.status === "done" ? "إرجاعها غير منجزة" : "تم الإنجاز";
+    tick.setAttribute("aria-pressed", t.status === "done" ? "true" : "false"); tick.disabled = !db || !canEdit(t); tick.draggable = false;
+    tick.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4 8-9"/></svg>';
+    tick.addEventListener("click", e => { e.stopPropagation(); if (tick.disabled) return; tick.disabled = true; tick.classList.toggle("on"); el.classList.toggle("done");
+      const prev = t.status, next = prev === "done" ? "todo" : "done";
+      update(t.id, { status: next }).then(ok => { if (!ok){ tick.classList.toggle("on"); el.classList.toggle("done"); } tick.disabled = false;
+        if (ok && next === "done") undoBar("أُنجزت «" + t.title.slice(0, 40) + "»", () => update(t.id, { status: prev })); }); });
+    tick.addEventListener("keydown", e => e.stopPropagation());
+    el.querySelector(".tk-top").prepend(tick);
     if (t.mit === today()) el.classList.add("is-mit");
     el.addEventListener("click", () => TaskDetail.open(t.id));
     el.addEventListener("keydown", e => { if (e.key === "Enter") TaskDetail.open(t.id); });

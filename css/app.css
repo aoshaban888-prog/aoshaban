@@ -3253,3 +3253,13 @@ button.fr-kpi:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .fr-t td{white-space:nowrap}.fr-t td.fr-w,.fr-t td:has(>b+small){white-space:normal;min-width:140px;max-width:260px}
 .fr-t td small{white-space:normal}
 .fr-rep .fr-t td,.fr-prev td{white-space:normal}
+
+/* tasks board: the round "done" tick on each card */
+.tk-tick{flex:none;width:22px;height:22px;margin-top:1px;padding:0;border:2px solid color-mix(in srgb,var(--pc,var(--muted)) 70%,var(--muted));border-radius:50%;background:none;color:#fff;cursor:pointer;display:grid;place-items:center;transition:background .15s,border-color .15s,transform .1s}
+.tk-tick svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;opacity:0;transition:opacity .15s}
+.tk-tick:hover:not(:disabled){border-color:#16a34a;background:color-mix(in srgb,#16a34a 14%,transparent)}
+.tk-tick:hover:not(:disabled) svg{opacity:.55;color:#16a34a}
+.tk-tick.on{background:#16a34a;border-color:#16a34a}.tk-tick.on svg{opacity:1;color:#fff}
+.tk-tick:active:not(:disabled){transform:scale(.88)}
+.tk-tick:disabled{cursor:default;opacity:.5}
+.tk-tick:focus-visible{outline:2px solid var(--a1);outline-offset:2px}
